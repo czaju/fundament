@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Symulator firmy budowlanej</title>
+<meta name="claude:search" content="Gra przeglądarkowa 3D po polsku: symulator firmy budowlanej (construction tycoon, management sim). Gracz podpisuje zlecenia, zatrudnia ekipy, kupuje materiały i sprzęt, a budynki rosną etap po etapie w małym mieście widzianym z kamery perspektywicznej. Można też przejść się po placu budowy z perspektywy pierwszej osoby. Żółte tablice budowy, dźwigi, koparki, pogoda oraz dzień i noc.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="title">
+<div id="stage"><canvas id="c" aria-label="Widok 3D miasta i placów budowy"></canvas></div>
+<div id="labels" aria-hidden="true"></div>
+
+<main id="start">
+  <div class="plate">
+    <h1>Fundament</h1>
+    <p>Załóż firmę budowlaną. Zacznij od garażu dla sąsiada, skończ na wieżowcu.</p>
+    <p id="loading">Przygotowuję plac budowy…</p>
+    <form id="sform" hidden>
+      <div id="slots"></div>
+      <label for="fname">Nazwa firmy</label>
+      <input id="fname" maxlength="26" value="Fundament sp. z o.o." autocomplete="off" spellcheck="false">
+      <fieldset><legend>Poziom trudności</legend><div class="seg" id="diff"></div></fieldset>
+      <fieldset><legend>Miejsce zapisu</legend><div class="seg" id="slotpick"></div></fieldset>
+      <button class="b go" id="new">Nowa gra</button>
+      <div class="two"><button type="button" class="b" data-act="scens">Scenariusze</button><button type="button" class="b" id="imp">Wczytaj z pliku</button></div>
+      <button type="button" class="b" data-act="help">Jak grać</button>
+      <input type="file" id="plik" accept=".json,application/json" hidden>
+    </form>
+  </div>
+</main>
+
+<header id="top" hidden>
+  <button id="brand" data-act="tab" data-v="firma"><b id="t-name"></b><span id="t-rank"></span><i><u id="t-xp"></u></i></button>
+  <div id="t-cash" class="stat"><span>Na koncie</span><b></b></div>
+  <div id="t-rep" class="stat"><span>Renoma</span><b></b></div>
+  <div id="t-date" class="stat"><span></span><b></b><i><u></u></i></div>
+  <div id="speed" role="group" aria-label="Tempo gry">
+    <button data-act="speed" data-v="0" aria-label="Pauza"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg></button>
+    <button data-act="speed" data-v="1" aria-label="Tempo normalne"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></button>
+    <button data-act="speed" data-v="2" aria-label="Tempo szybkie"><svg viewBox="0 0 24 24"><path d="M4 5l8 7-8 7zM12 5l8 7-8 7z"/></svg></button>
+    <button data-act="speed" data-v="4" aria-label="Tempo bardzo szybkie"><svg viewBox="0 0 24 24"><path d="M2 5l7 7-7 7zM9 5l7 7-7 7zM16 5l7 7-7 7z"/></svg></button>
+    <button data-act="speed" data-v="8" aria-label="Tempo najszybsze"><svg viewBox="0 0 24 24"><path d="M1 5l5.5 7L1 19zM6.5 5l5.5 7-5.5 7zM12 5l5.5 7-5.5 7zM17.5 5l5.5 7-5.5 7z"/></svg></button>
+  </div>
+  <button id="menu" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 5h18v3H3zM3 10.5h18v3H3zM3 16h18v3H3z"/></svg></button>
+</header>
+
+<nav id="dock" hidden aria-label="Zarządzanie firmą"></nav>
+<section id="goal" hidden></section>
+<aside id="panel" hidden><header><h2 id="p-title"></h2><button data-act="close" aria-label="Zamknij panel"><svg viewBox="0 0 24 24"><path d="M5 3l7 7 7-7 2 2-7 7 7 7-2 2-7-7-7 7-2-2 7-7-7-7z"/></svg></button></header><div id="p-body"></div></aside>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="walkbar" hidden>
+  <p>Spacer po budowie. Chodzisz klawiszami WASD lub przyciskiem, rozglądasz się, przeciągając obraz.</p>
+  <button class="b" id="fwd">Naprzód</button><button class="b" data-act="climb" data-v="2">Piętro wyżej</button><button class="b" data-act="climb" data-v="-2">Piętro niżej</button><button class="b go" data-act="walkoff">Wróć do widoku z góry</button>
+</div>
+<canvas id="mini" width="210" height="190" hidden aria-label="Mapa miasta. Kliknij, aby przenieść widok." title="Żółte: budowy. Zielone: Twoje budynki. Pomarańczowe: konkurencja. Jasne: inne budynki. Kliknij, aby przenieść widok."></canvas>
+<div id="photobar" hidden><button class="b go" data-act="snap">Zrób zdjęcie</button><button class="b" data-act="tour" id="tourb" aria-pressed="false">Przelot kamery</button><button class="b" data-act="photooff">Wróć do gry</button></div>
+<dialog id="dlg"></dialog>
+
+<script src="js/three.min.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/data.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/models.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

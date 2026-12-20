@@ -1,0 +1,1316 @@
+// Symulacja firmy: czysta logika bez DOM i 3D, więc da się ją testować w Node.
+(function (root) {
+  'use strict';
+  const D = root.FD;
+  const { MAT, TRADE, STAGE, ORDER, TYPE, MACH, UPG, LEVELS, WEATHER, DIFF, DIST, LAYOUT, POP, MEGA, RING } = D;
+  const MAXL = LEVELS.length - 1;
+  const MK = Object.keys(MAT), TK = Object.keys(TRADE);
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const ev = []; // kolejka zdarzeń dla UI i sceny
+  const emit = (t, d) => { ev.push(Object.assign({ t }, d)); };
+  const drain = () => ev.splice(0, ev.length);
+
+  function rnd(s) {
+    s.seed = (s.seed + 0x6D2B79F5) | 0;
+    let t = s.seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  const rr = (s, a, b) => a + rnd(s) * (b - a);
+  const ri = (s, a, b) => Math.floor(rr(s, a, b + 1));
+  const pick = (s, a) => a[Math.floor(rnd(s) * a.length)];
+  const round = (v, q) => Math.round(v / q) * q;
+
+  // ---------- pomocnicze ----------
+  const START = Date.UTC(2026, 2, 2);
+  const dateOf = (day) => new Date(START + Math.floor(day) * 864e5);
+  const money = (v) => Math.round(v).toLocaleString('pl-PL').replace(/\s/g, '\u00a0') + '\u00a0zł';
+
+  const maxProjects = (s) => 2 + s.upg.biuro;
+  const maxWorkers = (s) => 8 + s.upg.socjal * 8;
+  const capacity = (s) => 160 * Math.pow(2, s.upg.magazyn);
+  const stockVol = (s) => MK.reduce((a, k) => a + s.stock[k] * MAT[k].vol, 0) + s.orders.reduce((a, o) => a + (o.direct ? 0 : o.q * MAT[o.k].vol), 0);
+  const creditLimit = (s) => [0, 150000, 400000, 1000000, 2500000, 6000000, 15000000, 30000000, 50000000, 80000000, 120000000][s.level];
+  const debtFloor = (s) => -40000 * Math.pow(2, s.level - 1);
+
+  function needMach(type, k) {
+    const T = TYPE[type];
+    if (k === 'rozb' || k === 'ziemne') return 'koparka';
+    if (k === 'fund') return 'pompa';
+    if ((k === 'konstr' || k === 'dach') && T.crane) return 'zuraw';
+    if (k === 'wyk' && T.scaffold) return 'ruszt';
+    return null;
+  }
+
+  function matCost(type, prices) {
+    let c = 0; const m = TYPE[type].mat;
+    for (const st in m) for (const k in m[st]) c += m[st][k] * (prices ? prices[k] : MAT[k].p);
+    return c;
+  }
+  function estimate(type) {
+    const T = TYPE[type];
+    const w = T.work.reduce((a, b) => a + b, 0);
+    const crew = T.cap * 0.62;
+    let rent = 0;
+    ORDER.forEach((k, i) => { const m = needMach(type, k); if (m) rent += MACH[m].rent * T.work[i] / crew; });
+    const mat = matCost(type) * 1.05, lab = w * 430 * 1.45;
+    return { mat, lab, rent, total: mat + lab + rent, work: w, days: w / (T.cap * 0.42) + 5 };
+  }
+  const basePrice = (type) => {
+    const T = TYPE[type];
+    return estimate(type).total * [0, 1.42, 1.38, 1.35, 1.33, 1.31, 1.34, 1.33, 1.32, 1.31, 1.3][T.lvl];
+  };
+
+  const stagesOf = (p) => p.stages;
+  function activeStages(p) {
+    const out = [];
+    for (let i = 0; i < p.stages.length; i++) {
+      const st = p.stages[i];
+      if (st.done >= 1) continue;
+      if (i === 0) { out.push(i); continue; }
+      const prev = p.stages[i - 1], ov = STAGE[st.k].overlap;
+      if (prev.done >= 1 || (ov && prev.done >= ov && out.length)) out.push(i);
+      else break;
+    }
+    return out;
+  }
+  const projProgress = (p) => {
+    let w = 0, d = 0;
+    p.stages.forEach((st) => { w += st.work; d += st.work * st.done; });
+    return d / w;
+  };
+  const remainWork = (p) => p.stages.reduce((a, st) => a + st.work * (1 - st.done), 0);
+  const skillF = (w) => 0.68 + 0.14 * w.skill;
+  const moraleF = (w) => clamp(0.6 + w.morale / 160, 0.6, 1.15);
+  const runs = (s, p) => !p.pause && !(p.halt > s.day);
+
+  // ---------- nowa gra ----------
+  function create(o) {
+    o = o || {};
+    const diff = DIFF[o.diff] ? o.diff : 'normalny';
+    const s = {
+      v: 1, seed: (o.seed || 12345) | 0, diff, name: o.name || 'Fundament sp. z o.o.',
+      day: 0, cash: DIFF[diff].cash, rep: 30, xp: 0, level: 1, nid: 1,
+      loan: 0, redDays: 0, over: false, won: false,
+      workers: [], cands: [], candDay: 0, stock: {}, price: {}, avg: {}, ph: {}, orders: [],
+      mach: [], upg: { biuro: 0, socjal: 0, magazyn: 0, warsztat: 0, bhp: 0, szkol: 0 },
+      plots: [], offers: [], projects: [], log: [], hist: [], done: 0, built: {},
+      auto: { mat: true, crew: true, hire: false, serw: false }, overtime: false, fans: [], badges: {}, chron: [],
+      weather: 'slonce', wdays: 3, market: 1, month: { inc: 0, exp: 0 }, months: [],
+      goal: 0, gdone: [], event: null, nextEv: 11, injured: 0, totals: { inc: 0, mat: 0, lab: 0, rent: 0, other: 0 },
+      dist: [{ open: 0, paid: false }], distOpen: 1, distDay: 0, rivals: [], bought: [],
+    };
+    MK.forEach((k) => { s.stock[k] = 0; s.price[k] = MAT[k].p * rr(s, 0.95, 1.05); s.ph[k] = [s.price[k]]; });
+    LAYOUT.forEach((L, i) => { if (L.d === 0) s.plots.push({ id: i, st: 'free', loc: round(rr(s, 0.8, 1.35), 0.05), pid: 0, d: 0 }); });
+    [3, 9, 14].forEach((i) => { s.plots[i].st = 'ruin'; s.plots[i].vr = ri(s, 1, 9999); });
+    ['ziemia', 'mur', 'ciesla', 'wyk'].forEach((t) => s.workers.push(makeWorker(s, t, 2)));
+    s.candDay = -1;
+    refreshCands(s);
+    ['garaz', 'dom', 'garaz'].forEach((t) => addOffer(s, t));
+    s.hist.push({ d: 0, c: s.cash });
+    note(s, 'Firma zarejestrowana. Powodzenia, szefie!', 'ok');
+    chron(s, 'Założenie firmy ' + s.name.replace(/\.$/, '') + '.');
+    if (o.scen) startScen(s, o.scen);
+    return s;
+  }
+
+  function makeWorker(s, trade, skill) {
+    const f = rnd(s) < 0.25;
+    let last = pick(s, D.LAST);
+    const sk = clamp(skill || (1 + rnd(s) * 1.6 + s.level * 0.28 * rnd(s) + (rnd(s) < 0.1 ? 1.2 : 0)), 1, 5);
+    return {
+      id: s.nid++, n: pick(s, f ? D.FIRST_F : D.FIRST_M) + ' ' + last, trade, skill: Math.round(sk * 10) / 10,
+      wage: round(TRADE[trade].wage * (0.7 + sk * 0.15) * rr(s, 0.94, 1.08), 5),
+      morale: ri(s, 62, 82), site: 0, pin: false, sick: 0, since: s.day,
+    };
+  }
+  function refreshCands(s) {
+    s.cands = [];
+    const n = 5 + Math.min(4, s.level);
+    for (let i = 0; i < n; i++) s.cands.push(makeWorker(s, i < TK.length ? TK[i] : pick(s, TK)));
+    s.candDay = s.day + 5;
+  }
+
+  function note(s, msg, kind, extra) {
+    s.log.unshift({ d: Math.floor(s.day), m: msg, k: kind || '' });
+    if (s.log.length > 80) s.log.pop();
+    emit('note', Object.assign({ m: msg, k: kind || '' }, extra));
+  }
+  function pay(s, v, cat) { // v > 0: wydatek
+    s.cash -= v; s.month.exp += v; s.totals[cat] = (s.totals[cat] || 0) + v;
+  }
+  function earn(s, v) { s.cash += v; s.month.inc += v; s.totals.inc += v; emit('cash', { v }); }
+  function addRep(s, v) { s.rep = clamp(s.rep + v, 0, 100); }
+  function addXp(s, v) {
+    s.xp += v;
+    while (s.level < MAXL && s.xp >= LEVELS[s.level + 1]) {
+      s.level++;
+      note(s, 'Awans! Nowa ranga firmy: ' + D.LVNAME[s.level] + '.', 'gold', { big: true });
+      chron(s, 'Awans na poziom ' + s.level + ': ' + D.LVNAME[s.level] + '.');
+      emit('level', { l: s.level });
+      const t = Object.keys(TYPE).find((k) => TYPE[k].lvl === s.level && allowed(s, k));
+      addOffer(s, t);
+    }
+  }
+
+  // ---------- zlecenia ----------
+  const RB = [0.94, 1.18], RR = [28, 68]; // ceny i renoma konkurentów w przetargach
+  const usedPlots = (s) => new Set(s.offers.map((o) => o.plot));
+  const distName = (p) => (p.mega ? 'za obwodnicą' : DIST[p.d || 0].n);
+  const isFree = (p) => (p.st === 'free' || p.st === 'ruin') && !p.land && !p.mega;
+  function choosePlot(s, type) {
+    const used = usedPlots(s);
+    const av = s.plots.filter((p) => isFree(p) && !used.has(p.id));
+    if (av.length > 1 || (av.length && rnd(s) < 0.6)) {
+      // inwestor woli dzielnicę, która pasuje do budynku
+      const w = av.map((p) => { const t = DIST[p.d || 0].types; return (!t ? 1.4 : t.includes(type) ? 3 : 0.5) * (s.rules && s.rules.focus === p.d ? 6 : 1); });
+      let r = rnd(s) * w.reduce((a, b) => a + b, 0), i = 0;
+      while ((r -= w[i]) > 0 && i < av.length - 1) i++;
+      return av[i];
+    }
+    // miasto pełne: inwestor kupuje starszy budynek (nie Twój) i chce go wyburzyć
+    const old = s.plots.filter((p) => p.st === 'built' && !p.own && !p.mega && !used.has(p.id)).sort((a, b) => (TYPE[a.type].lvl - TYPE[b.type].lvl) || a.day - b.day);
+    return old[0] || av[0] || null;
+  }
+  function addOffer(s, type, force) {
+    if (!type) {
+      const av = Object.keys(TYPE).filter((k) => TYPE[k].lvl <= s.level && !TYPE[k].mega && allowed(s, k));
+      // nowsze typy częściej, ale przetargi rzadziej, a powtórki tego, co już było, dużo rzadziej
+      const w = av.map((k) => {
+        const g = s.level - TYPE[k].lvl, rep = s.offers.filter((o) => o.type === k).length + (s.recent || []).filter((t) => t === k).length;
+        return (g === 0 ? 4 : g === 1 ? 3 : g === 2 ? 1.6 : 0.6) * (TYPE[k].tender ? 0.45 : 1) / (1 + 1.6 * rep);
+      });
+      let r = rnd(s) * w.reduce((a, b) => a + b, 0), i = 0;
+      while ((r -= w[i]) > 0 && i < av.length - 1) i++;
+      type = av[i];
+    }
+    const pl = force || choosePlot(s, type);
+    if (!pl) return null;
+    const T = TYPE[type], e = estimate(type), demo = pl.st !== 'free';
+    const base = (basePrice(type) + (demo ? 14000 + e.work * 60 : 0)) * DIFF[s.diff].margin;
+    const hf = hood(s, pl, type).f;
+    const o = {
+      id: s.nid++, type, vr: ri(s, 1, 99999), plot: pl.id, demo, hood: Math.round((hf - 1) * 100),
+      client: T.tender ? pick(s, D.CLIENT_G) : T.lvl <= 2 && type !== 'pawilon' ? pick(s, D.CLIENT_P) : pick(s, D.CLIENT_B),
+      price: round(base * rr(s, 0.95, 1.1) * (0.96 + s.rep / 1000) * (1 + (hf - 1) * 0.5), 500),
+      days: Math.round((e.days + (demo ? 4 : 0)) * rr(s, 1.0, 1.35) * (T.mega ? 1.7 : 1)),
+      exp: s.day + ri(s, 9, 16), neg: 0, tender: !!T.tender, bid: 0,
+    };
+    if (!o.tender && !force && s.level >= 2 && rnd(s) < 0.12) {
+      // pilne: lepiej płatne, krótszy termin i trzeba decydować szybko
+      o.rush = true; o.price = round(o.price * 1.3, 500); o.days = Math.max(8, Math.round(o.days * 0.78)); o.exp = s.day + ri(s, 2, 4);
+    } else if (!o.tender && s.fans && s.fans.length && rnd(s) < 0.25) {
+      // stały klient wraca i płaci trochę więcej, bo ufa firmie
+      o.fan = true; o.client = pick(s, s.fans); o.price = round(o.price * 1.08, 500);
+    }
+    if (o.tender) {
+      o.base = o.price;
+      o.riv = [0, 1, 2].map(() => ({ n: rivalName(s), b: round(o.base * rr(s, RB[0], RB[1]), 500), r: ri(s, RR[0], RR[1]) }));
+      o.exp = s.day + (T.mega ? ri(s, 14, 20) : ri(s, 7, 11));
+    }
+    s.offers.push(o);
+    if (!force) s.recent = (s.recent || []).concat(type).slice(-8);
+    if (o.fan) note(s, o.client + ' wraca z nowym zleceniem: ' + T.n + '.', 'ok');
+    if (o.rush) note(s, 'Pilne zlecenie: ' + T.n + ' za ' + money(o.price) + '. Klient czeka tylko ' + Math.ceil(o.exp - s.day) + ' dni.', 'warn');
+    emit('offer', { id: o.id });
+    return o;
+  }
+
+  // ---------- sąsiedztwo: kto stoi obok, ten podnosi albo obniża wartość ----------
+  const CAT = { dom: 'res', willa: 'res', kamienica: 'res', blok: 'res', apartamentowiec: 'res', rezydencja: 'res', garaz: 'ind', hala: 'ind', stacja: 'ind', pawilon: 'shop', market: 'shop', galeria: 'shop', szkola: 'pub', przedszkole: 'pub', szpital: 'pub', remiza: 'pub', biurowiec: 'off', kampus: 'off', wiezowiec: 'off', drapacz: 'off', hotel: 'hot', parking: 'park', stadion: 'fun', arena: 'fun', wieza: 'fun', dworzec: 'trans' };
+  const CATN = { res: 'domy i bloki', shop: 'sklepy i galerie', pub: 'szkoły, szpital, remiza', ind: 'hale i stacje', off: 'biurowce', hot: 'hotele', park: 'parkingi', fun: 'stadion, hala, wieża', trans: 'dworzec' };
+  // [premia za sąsiada, najwięcej liczonych sąsiadów]
+  const SYN = {
+    res: { shop: [0.07, 2], pub: [0.08, 2], park: [0.03, 1], fun: [0.05, 1], ind: [-0.08, 3] },
+    shop: { res: [0.05, 4], off: [0.04, 3], park: [0.06, 1], trans: [0.08, 1] },
+    off: { off: [0.05, 3], park: [0.07, 1], shop: [0.04, 2], trans: [0.1, 1] },
+    hot: { fun: [0.12, 2], shop: [0.05, 2], off: [0.05, 2], trans: [0.1, 1] },
+    pub: { res: [0.03, 4] },
+    ind: { ind: [0.05, 3], trans: [0.08, 1], park: [0.03, 1] },
+    park: { off: [0.06, 3], shop: [0.05, 3] },
+    fun: { hot: [0.05, 2], park: [0.05, 1] },
+    trans: { shop: [0.04, 2] },
+  };
+  const dist = (a, b) => { const A = LAYOUT[a], B = LAYOUT[b]; return A && B ? Math.hypot(A.x - B.x, A.z - B.z) : 1e9; };
+  function hood(s, pl, type) {
+    const me = CAT[type], T = me && SYN[me]; if (!T || pl.id === undefined) return { f: 1, list: [] };
+    const cnt = {};
+    s.plots.forEach((q) => { if (q.id === pl.id || q.st !== 'built' || !q.type) return; const c = CAT[q.type]; if (!c || !T[c]) return; if (dist(pl.id, q.id) <= (q.mega || pl.mega ? 170 : 80)) cnt[c] = (cnt[c] || 0) + 1; });
+    let f = 1; const list = [];
+    for (const c in cnt) { const [per, max] = T[c], v = per * Math.min(cnt[c], max); f += v; list.push({ c, n: CATN[c], k: cnt[c], v }); }
+    list.sort((a, b) => b.v - a.v);
+    return { f: clamp(f, 0.75, 1.5), list };
+  }
+  // ułatwienia na budowie: stałe (od startu) i bieżące (liczone codziennie)
+  function sitePerks(s, p) {
+    const near = (r, t) => s.plots.some((q) => q.id !== p.plot && q.st === 'built' && q.type === t && dist(p.plot, q.id) <= r);
+    const mates = s.projects.filter((x) => x !== p && dist(p.plot, x.plot) <= 80).length;
+    p.pk = { speed: Math.min(2, mates) * 0.1, rent: near(170, 'stacja') ? 0.85 : 1 };
+    return p.pk;
+  }
+  function perkList(s, p) {
+    const k = p.pk || sitePerks(s, p), out = [];
+    if (p.prep) out.push(['Uzbrojony teren', 'wykop i fundamenty o 20% krótsze, bo sąsiedzi mają już przyłącza']);
+    if (p.matF) out.push(['Hala magazynowa w pobliżu', 'materiałów zużywa się o 5% mniej']);
+    if (k.speed) out.push(['Wspólne zaplecze', 'tempo +' + Math.round(k.speed * 100) + '%, bo obok jest Twoja druga budowa']);
+    if (k.rent < 1) out.push(['Stacja paliw w pobliżu', 'wynajem sprzętu 15% taniej']);
+    return out;
+  }
+  // podgląd ułatwień przed rozpoczęciem budowy na działce
+  function previewPerks(s, plotId, type) {
+    const pl = s.plots[plotId], b0 = Math.floor(plotId / 4) * 4;
+    const built = [0, 1, 2, 3].filter((k) => { const q = s.plots[b0 + k]; return q && q.id !== plotId && q.st === 'built'; }).length;
+    const tmp = { plot: plotId, prep: built >= 2 && !(TYPE[type] || {}).mega, matF: s.plots.some((q) => q.st === 'built' && q.type === 'hala' && q.id !== plotId && dist(plotId, q.id) <= 170) ? 0.95 : 0 };
+    return perkList(s, tmp);
+  }
+  function startProject(s, o) {
+    const T = TYPE[o.type], pl = s.plots[o.plot];
+    const b0 = Math.floor(pl.id / 4) * 4, built = [0, 1, 2, 3].filter((k) => { const q = s.plots[b0 + k]; return q && q.id !== pl.id && q.st === 'built'; }).length;
+    const prep = built >= 2 && !T.mega, matF = s.plots.some((q) => q.st === 'built' && q.type === 'hala' && q.id !== pl.id && dist(pl.id, q.id) <= 170) ? 0.95 : 0;
+    const stages = ORDER.map((k, i) => { const m = Object.assign({}, T.mat[k]); if (matF) for (const x in m) m[x] *= matF; return { k, work: Math.round(T.work[i] * (prep && (k === 'ziemne' || k === 'fund') ? 0.8 : 1)), done: 0, mat: m }; });
+    if (pl.st === 'ruin' || pl.st === 'built') {
+      const w = pl.st === 'ruin' ? 8 : Math.max(8, Math.round(TYPE[pl.type].work.reduce((a, b) => a + b, 0) * 0.09));
+      stages.unshift({ k: 'rozb', work: w, done: 0, mat: {} });
+    }
+    const p = {
+      id: s.nid++, type: o.type, vr: o.vr, plot: o.plot, client: o.client, price: o.price, paid: 0,
+      start: s.day, deadline: s.day + o.days, stages, prio: 1, pause: false, halt: 0, own: !!o.own,
+      q: 0, qw: 0, block: '', cost: { mat: 0, lab: 0, rent: 0, other: o.own ? o.land || 0 : 0 }, rented: [], prep, matF, old: pl.type ? { type: pl.type, vr: pl.vr } : pl.st === 'ruin' ? { type: 'ruin', vr: pl.vr } : null,
+    };
+    pl.st = 'site'; pl.pid = p.id; pl.type = null;
+    s.projects.push(p);
+    s.projects.forEach((x) => sitePerks(s, x));
+    dispatch(s);
+    emit('site', { id: p.id });
+    return p;
+  }
+
+  function sign(s, id) {
+    const o = s.offers.find((x) => x.id === id);
+    if (!o || o.tender) return 'Ta oferta jest już nieaktualna.';
+    if (s.projects.length >= maxProjects(s)) return 'Masz komplet budów. Rozbuduj biuro, aby prowadzić więcej naraz.';
+    s.offers = s.offers.filter((x) => x !== o);
+    const p = startProject(s, o), z = o.price * 0.2;
+    p.paid = z; earn(s, z);
+    note(s, 'Umowa podpisana: ' + TYPE[o.type].n + '. Zaliczka ' + money(z) + '.', 'ok');
+    return p;
+  }
+  function reject(s, id) { s.offers = s.offers.filter((x) => x.id !== id); }
+  function negChance(s, o, pct) { return clamp(0.78 + (s.rep - 40) / 130 - pct * 5.2 - o.neg * 0.22, 0.04, 0.95); }
+  function negotiate(s, id, pct) {
+    const o = s.offers.find((x) => x.id === id);
+    if (!o || o.tender || o.neg >= 2) return 'Klient nie chce już rozmawiać o cenie.';
+    const c = negChance(s, o, pct);
+    o.neg++;
+    if (rnd(s) < c) {
+      o.price = round(o.price * (1 + pct), 500);
+      note(s, 'Klient przystał na ' + money(o.price) + '.', 'ok');
+      return true;
+    }
+    if (rnd(s) < 0.25 + pct * 2.5) {
+      reject(s, id);
+      note(s, o.client + ': „Za drogo, idziemy do konkurencji”.', 'bad');
+      return false;
+    }
+    note(s, 'Klient nie zgodził się na wyższą cenę.', 'warn');
+    return false;
+  }
+  // szacunek dla gracza: 240 próbnych rozstrzygnięć z typową konkurencją, bez podglądania prawdziwych ofert
+  function bidChance(s, o, b) {
+    let h = 0.5, win = 0;
+    const r = () => { h = (h * 9301.17 + 0.49297) % 1; return h; };
+    for (let n = 0; n < 240; n++) {
+      const rv = [0, 1, 2].map(() => ({ b: o.base * (RB[0] + r() * (RB[1] - RB[0])), r: RR[0] + r() * (RR[1] - RR[0]) })), low = Math.min(b, rv[0].b, rv[1].b, rv[2].b);
+      if (rv.every((q) => 70 * low / b + 0.3 * s.rep >= 70 * low / q.b + 0.3 * q.r)) win++;
+    }
+    return clamp(win / 240, 0.01, 0.97);
+  }
+  function bid(s, id, amount) {
+    const o = s.offers.find((x) => x.id === id);
+    if (!o || !o.tender) return 'Przetarg już zamknięty.';
+    o.bid = round(amount, 500);
+    note(s, 'Oferta w przetargu złożona: ' + money(o.bid) + '.', 'ok');
+    return true;
+  }
+  function resolveTender(s, o) {
+    s.offers = s.offers.filter((x) => x !== o);
+    if (!o.bid) {
+      // bez Twojej oferty miasto i tak czasem wybiera wykonawcę wielkiej inwestycji
+      const pl = s.plots[o.plot], w = o.riv.slice().sort((a, b) => a.b - b.b)[0];
+      if (TYPE[o.type].mega && pl && pl.st === 'free' && rnd(s) < 0.45) { startRival(s, pl, o.type, w.n); note(s, 'Przetarg (' + TYPE[o.type].n + ') wygrywa ' + w.n + '.', 'warn'); }
+      return;
+    }
+    const low = Math.min(o.bid, ...o.riv.map((r) => r.b));
+    const me = 70 * low / o.bid + 0.3 * s.rep;
+    let best = null;
+    o.riv.forEach((r) => { const sc = 70 * low / r.b + 0.3 * r.r; if (!best || sc > best.sc) best = { sc, r }; });
+    if (me >= best.sc) {
+      if (s.projects.length >= maxProjects(s)) { addRep(s, -3); note(s, 'Wygrany przetarg przepadł, bo brakuje wolnej budowy w biurze.', 'bad'); return; }
+      o.price = o.bid;
+      const p = startProject(s, o), z = o.price * 0.2;
+      p.paid = z; earn(s, z);
+      note(s, 'Wygrany przetarg: ' + TYPE[o.type].n + ' za ' + money(o.price) + '!', 'gold', { big: true });
+      s.tenders = (s.tenders || 0) + 1;
+    } else {
+      note(s, 'Przetarg (' + TYPE[o.type].n + ') wygrywa ' + best.r.n + ' z ceną ' + money(best.r.b) + '.', 'warn');
+      const pl = s.plots[o.plot];
+      if (TYPE[o.type].mega && pl && pl.st === 'free') startRival(s, pl, o.type, best.r.n);
+    }
+  }
+
+  // ---------- deweloperka ----------
+  // położenie działki: baza losowana przy otwarciu dzielnicy, rośnie, gdy okolica się zabudowuje
+  function locOf(s, pl) {
+    if (pl.id === undefined || !s.plots[pl.id]) return pl.loc;
+    const b = Math.floor(pl.id / 4) * 4; let nb = 0, all = 0, built = 0;
+    for (let i = b; i < b + 4; i++) { const q = s.plots[i]; if (q && q.id !== pl.id) nb += q.st === 'built' ? 1 : q.st === 'site' || q.st === 'rival' ? 0.5 : 0; }
+    s.plots.forEach((q) => { if (q.d === pl.d) { all++; if (q.st === 'built') built++; } });
+    return pl.loc * (1 + 0.05 * nb + 0.16 * built / Math.max(1, all));
+  }
+  const zoned = (s, pl) => !!(s.dist && s.dist[pl.d || 0] && s.dist[pl.d || 0].paid);
+  const landPrice = (s, p) => round(((60000 + 45000 * s.level) * locOf(s, p) * (0.6 + 0.4 * s.market) * (megaBuilt(s, 'wieza') ? 1.12 : 1) + (p.st === 'ruin' ? -15000 : 0)) * (zoned(s, p) ? 0.7 : 1), 1000);
+  // ile kosztuje wejście na działkę: grunt, a jeśli stoi na niej cudzy budynek, to jeszcze jego wykup
+  const plotPrice = (s, p) => (p.land || (p.st === 'built' && p.own) ? 0 : landPrice(s, p) + (p.st === 'built' ? buyout(s, p) : 0));
+  const buyout = (s, p) => round(basePrice(p.type) * 0.55 * clamp(p.q / 78, 0.6, 1.2) * s.market, 1000);
+  const ownValue = (s, pl) => round((basePrice(pl.type) * 1.12 * (pl.q / 78) * s.market * (0.85 + locOf(s, pl) * 0.17) + 60000 * locOf(s, pl)) * hood(s, pl, pl.type).f, 1000);
+  const ownRent = (s, pl) => round(basePrice(pl.type) * 0.0011 * (0.7 + locOf(s, pl) * 0.3) * (0.55 + 0.45 * (pl.q || 78) / 78) * hood(s, pl, pl.type).f, 10);
+  const renoCost = (s, pl) => round(ownValue(s, pl) * 0.07 + 5000, 1000);
+  function renovate(s, plotId) {
+    const pl = s.plots[plotId];
+    if (!pl || !pl.own || pl.st !== 'built') return 'To nie Twój budynek.';
+    if (pl.q >= 96) return 'Budynek jest w świetnym stanie.';
+    const c = renoCost(s, pl);
+    if (s.cash < c) return 'Brakuje pieniędzy na remont (' + money(c) + ').';
+    pay(s, c, 'other'); pl.q = Math.min(98, pl.q + 12); s.renos = (s.renos || 0) + 1;
+    note(s, 'Remont: ' + TYPE[pl.type].n + '. Jakość ' + Math.round(pl.q) + '/100, wyższy czynsz i wartość.', 'ok');
+    emit('plot', { plot: plotId });
+    return c;
+  }
+  const landValue = (s, pl) => round(landPrice(s, pl) * 0.88, 1000);
+  const rentTotal = (s) => s.plots.reduce((a, p) => a + (p.own && p.st === 'built' ? ownRent(s, p) : 0), 0);
+  const landTax = (s) => s.plots.reduce((a, p) => a + (p.land ? landPrice(s, p) * 0.0003 : 0), 0);
+
+  function buyLand(s, plotId) {
+    const pl = s.plots[plotId];
+    if (!pl || !isFree(pl)) return 'Ta działka nie jest na sprzedaż.';
+    if (s.level < 2) return 'Grunty kupisz od poziomu 2.';
+    const c = landPrice(s, pl);
+    if (s.cash < c) return 'Brakuje pieniędzy na działkę (' + money(c) + ').';
+    pay(s, c, 'other'); pl.land = true; pl.paid = c; s.landDone = true;
+    s.offers = s.offers.filter((o) => o.plot !== plotId);
+    note(s, 'Kupiono działkę ' + (plotId + 1) + ' (' + DIST[pl.d || 0].n + ') za ' + money(c) + '.', 'ok');
+    emit('plot', { plot: plotId });
+    return c;
+  }
+  function sellLand(s, plotId) {
+    const pl = s.plots[plotId];
+    if (!pl || !pl.land || pl.st === 'site') return 'To nie Twoja działka.';
+    const v = landValue(s, pl);
+    earn(s, v); pl.land = false;
+    note(s, 'Sprzedano działkę ' + (plotId + 1) + ' za ' + money(v) + (pl.paid ? ' (kupiona za ' + money(pl.paid) + ')' : '') + '.', 'ok');
+    emit('plot', { plot: plotId });
+    return v;
+  }
+  function canBuild(s, pl) {
+    if (!pl) return 'Nie ma takiej działki.';
+    if (pl.st === 'site' || pl.st === 'rival') return 'Tu już trwa budowa.';
+    if (pl.st === 'built' && !pl.own && s.level < 3) return 'Wykup cudzych budynków odblokujesz na poziomie 3.';
+    return '';
+  }
+  function buildOwn(s, plotId, type) {
+    const pl = s.plots[plotId], T = TYPE[type];
+    const no = canBuild(s, pl); if (no) return no;
+    if (s.level < 2) return 'Własne inwestycje odblokujesz na poziomie 2.';
+    if (s.projects.length >= maxProjects(s)) return 'Masz komplet budów. Rozbuduj biuro.';
+    if (!T || T.tender || T.lvl > s.level) return 'Tego budynku nie możesz jeszcze postawić.';
+    if (!allowed(s, type)) return 'W tym scenariuszu budujesz tylko: ' + s.rules.types.map((k) => TYPE[k].n.toLowerCase()).join(', ') + '.';
+    const c = plotPrice(s, pl), was = pl.st === 'built' ? (pl.own ? 'own' : 'buy') : pl.land ? 'land' : 'new';
+    if (s.cash < c) return 'Brakuje pieniędzy na ' + (was === 'buy' ? 'wykup' : 'działkę') + ' (' + money(c) + ').';
+    s.offers = s.offers.filter((o) => o.plot !== plotId);
+    if (c) pay(s, c, 'other');
+    const e = estimate(type), land = c || pl.paid || 0;
+    pl.land = false; pl.own = false;
+    const p = startProject(s, { type, vr: ri(s, 1, 99999), plot: plotId, client: 'Inwestycja własna', price: 0, days: Math.round(e.days * 1.6), own: true, land });
+    note(s, (was === 'buy' ? 'Budynek wykupiony do rozbiórki' : was === 'own' ? 'Stary budynek idzie do rozbiórki' : was === 'land' ? 'Na Twojej działce' : 'Działka kupiona') + '. Rusza własna inwestycja: ' + T.n + '.', 'ok');
+    return p;
+  }
+  function sellOwn(s, plotId) {
+    const pl = s.plots[plotId];
+    if (!pl.own) return 'To nie Twój budynek.';
+    const v = ownValue(s, pl);
+    earn(s, v); pl.own = false;
+    note(s, 'Sprzedano: ' + TYPE[pl.type].n + ' za ' + money(v) + '.', 'gold');
+    return v;
+  }
+
+  // ---------- rozwój miasta ----------
+  const freePlots = (s) => { const used = usedPlots(s); return s.plots.filter((p) => isFree(p) && !used.has(p.id)); };
+  const population = (s) => 2600 + s.plots.reduce((a, p) => a + (p.st === 'built' ? POP[p.type] || 0 : 0), 0);
+  function openDistrict(s, d, paid) {
+    const D = DIST[d];
+    if (!D || d !== s.distOpen) return 'Najpierw musi powstać poprzednia dzielnica.';
+    s.dist[d] = { open: Math.floor(s.day), paid: !!paid };
+    s.distOpen = d + 1; s.distDay = s.day + 25;
+    const ids = [];
+    if (d >= RING) addMegaPlots(s);
+    LAYOUT.forEach((L, i) => { if (L.d === d) { s.plots[i] = { id: i, st: 'free', loc: round(rr(s, D.loc[0], D.loc[1]), 0.05), pid: 0, d }; ids.push(i); } });
+    for (let k = 0; k < D.ruins; k++) { const p = s.plots[pick(s, ids)]; p.st = 'ruin'; p.vr = ri(s, 1, 9999); }
+    note(s, 'Miasto rośnie! Rada miasta otworzyła nową dzielnicę: ' + D.n + '. ' + ids.length + ' nowych działek.', 'gold', { big: true });
+    emit('district', { d });
+    chron(s, 'Otwarto dzielnicę ' + D.n + '.');
+    if (s.distOpen >= RING) addMegaPlots(s);
+    return true;
+  }
+  function checkDistricts(s) {
+    const n = s.distOpen, D = DIST[n];
+    if (!D || s.level < D.lvl || s.day < s.distDay) return;
+    if (freePlots(s).length <= 6 || s.day >= D.day) openDistrict(s, n, false);
+  }
+  const zoneCost = (s) => { const D = DIST[s.distOpen]; return D ? D.cost : 0; };
+  function zone(s) {
+    const D = DIST[s.distOpen];
+    if (!D) return 'Wszystkie dzielnice są już otwarte.';
+    if (s.level < Math.max(2, D.lvl - 1)) return 'Rada miasta porozmawia o tym od poziomu ' + Math.max(2, D.lvl - 1) + '.';
+    if (s.cash < D.cost) return 'Brakuje pieniędzy (' + money(D.cost) + ').';
+    pay(s, D.cost, 'other'); addRep(s, 3);
+    return openDistrict(s, s.distOpen, true);
+  }
+
+  // konkurencja też buduje i zajmuje wolne działki
+  function rivalStart(s) {
+    const act = activeFirms(s); if (!act.length) return;
+    const lim = Math.min(4, 1 + Math.floor(s.distOpen / 1.5), act.length + 1);
+    if (s.rivals.length >= lim) return;
+    const av = freePlots(s);
+    if (av.length <= 5 || rnd(s) > Math.min(0.3, 0.025 * (av.length - 5))) return;
+    const pl = pick(s, av), D = DIST[pl.d || 0], cap = Math.min(MAXL, s.level + 1);
+    let ty = (D.types || Object.keys(TYPE)).filter((k) => TYPE[k].lvl <= cap && k !== 'wiezowiec');
+    if (!ty.length) ty = ['dom'];
+    startRival(s, pl, pick(s, ty), pick(s, act));
+  }
+  function startRival(s, pl, type, firm) {
+    const T = TYPE[type];
+    const stages = ORDER.map((k, i) => ({ k, work: T.work[i], done: 0 }));
+    if (pl.st === 'ruin') stages.unshift({ k: 'rozb', work: 8, done: 0 });
+    const r = { id: s.nid++, type, vr: ri(s, 1, 99999), plot: pl.id, firm, stages, rate: T.cap * rr(s, 0.3, 0.45), men: clamp(Math.round(T.cap * 0.45), 3, 10), machs: [], block: '', old: pl.st === 'ruin' ? { type: 'ruin', vr: pl.vr } : null };
+    pl.st = 'rival'; pl.rid = r.id; pl.type = null;
+    s.rivals.push(r);
+    emit('site', { id: 0, plot: pl.id });
+    return r;
+  }
+  function rivalWork(s, dt) {
+    const wf = WEATHER[s.weather].f;
+    for (const r of s.rivals.slice()) {
+      const act = activeStages(r);
+      if (!act.length) continue;
+      const st = r.stages[act[0]];
+      st.done = Math.min(1, st.done + r.rate * dt * (STAGE[st.k].out ? wf : 1) / st.work);
+      const m = needMach(r.type, st.k); r.machs = m ? [m] : [];
+      if (r.stages.every((x) => x.done >= 1)) {
+        const pl = s.plots[r.plot];
+        s.rivals = s.rivals.filter((x) => x !== r);
+        Object.assign(pl, { st: 'built', type: r.type, vr: r.vr, q: ri(s, 56, 84), day: Math.floor(s.day), own: false, firm: r.firm, rid: 0, byMe: false });
+        note(s, r.firm + ' oddała: ' + TYPE[r.type].n + ' (' + distName(pl) + ').', TYPE[r.type].mega ? 'warn' : '');
+      }
+    }
+  }
+
+  // ---------- wielkie inwestycje ----------
+  const megaBuilt = (s, t) => s.plots.some((p) => p.mega === t && p.st === 'built');
+  function addMegaPlots(s) {
+    if (s.distOpen < RING || s.plots.some((p) => p.mega)) return;
+    LAYOUT.forEach((L, i) => { if (L.mega && !s.plots[i]) s.plots[i] = { id: i, st: 'free', loc: 1.1, pid: 0, d: L.d, mega: L.mega }; });
+    note(s, 'Rada miasta wyznaczyła tereny pod wielkie inwestycje za obwodnicą: stadion, dworzec, wieżę widokową i halę widowiskową.', 'gold', { big: true });
+    emit('mega', {});
+  }
+  function megaOffers(s) {
+    s.plots.forEach((p) => {
+      if (!p.mega || p.st !== 'free') return;
+      const T = TYPE[p.mega];
+      if (!T.tender || s.level < T.lvl || !allowed(s, p.mega) || s.offers.some((o) => o.plot === p.id)) return;
+      if (rnd(s) < 0.05) { const o = addOffer(s, p.mega, p); if (o) note(s, 'Miasto ogłasza przetarg: ' + T.n + '. Budżet ' + money(o.base) + '.', 'gold'); }
+    });
+  }
+
+  // ---------- konkurencja, ranking i przejęcia ----------
+  const activeFirms = (s) => root.FD.RIVALS.filter((f) => !(s.bought || []).includes(f));
+  const rivalName = (s) => { const a = activeFirms(s); return a.length ? pick(s, a) : pick(s, ['Konsorcjum Północ', 'Budex Holding', 'Euro-Bud']); };
+  const progOf = (r) => r.stages.reduce((a, x) => a + x.work * x.done, 0) / r.stages.reduce((a, x) => a + x.work, 0);
+  function firmValue(s, f) {
+    const b = s.plots.filter((p) => p.firm === f && p.st === 'built' && !p.own), r = s.rivals.filter((x) => x.firm === f);
+    return round(1.2e6 * (1 + s.level) + b.reduce((a, p) => a + ownValue(s, p) * 0.72, 0) + r.reduce((a, x) => a + basePrice(x.type) * progOf(x) * 0.7, 0), 100000);
+  }
+  const firmAssets = (s, f) => ({ b: s.plots.filter((p) => p.firm === f && p.st === 'built' && !p.own), r: s.rivals.filter((x) => x.firm === f) });
+  function companyValue(s) {
+    let v = s.cash - s.loan;
+    s.plots.forEach((p) => { if (p.own && p.st === 'built') v += ownValue(s, p); if (p.land) v += landValue(s, p); });
+    s.mach.forEach((m) => { v += machValue(m); });
+    s.projects.forEach((p) => { if (p.own) v += p.cost.mat + p.cost.lab + p.cost.rent + p.cost.other; else v += Math.max(0, p.price - p.paid) * 0.25; });
+    return round(v, 10000);
+  }
+  function ranking(s) {
+    const r = root.FD.RIVALS.filter((f) => !(s.bought || []).includes(f)).map((f) => ({ n: f, v: firmValue(s, f), me: false }));
+    r.push({ n: s.name, v: companyValue(s), me: true });
+    return r.sort((a, b) => b.v - a.v);
+  }
+  function buyFirm(s, f) {
+    if (s.level < 4) return 'Przejęcia odblokujesz na poziomie 4.';
+    if (!activeFirms(s).includes(f)) return 'Ta firma już należy do Ciebie.';
+    const c = firmValue(s, f);
+    if (s.cash < c) return 'Brakuje pieniędzy (' + money(c) + ').';
+    pay(s, c, 'other');
+    s.bought = (s.bought || []).concat(f);
+    const a = firmAssets(s, f);
+    a.b.forEach((p) => { p.own = true; p.firm = ''; p.byMe = false; });
+    a.r.forEach((r) => {
+      const T = TYPE[r.type], pl = s.plots[r.plot];
+      const stages = r.stages.map((x) => ({ k: x.k, work: x.work, done: x.done, mat: x.k === 'rozb' ? {} : Object.assign({}, T.mat[x.k]) }));
+      const dn = stages.reduce((q, x) => q + x.work * x.done, 0);
+      const p = { id: s.nid++, type: r.type, vr: r.vr, plot: r.plot, client: 'Inwestycja własna (po przejęciu ' + f + ')', price: 0, paid: 0, start: s.day, deadline: s.day + 999, stages, prio: 1, pause: false, halt: 0, own: true, q: 70 * dn, qw: dn, block: '', cost: { mat: 0, lab: 0, rent: 0, other: 0 }, rented: [], old: r.old };
+      pl.st = 'site'; pl.pid = p.id; pl.rid = 0; s.projects.push(p);
+      emit('site', { id: p.id });
+    });
+    s.rivals = s.rivals.filter((r) => r.firm !== f);
+    s.workers.forEach((w) => { w.morale = clamp(w.morale + 6, 0, 100); });
+    addRep(s, 2); dispatch(s);
+    chron(s, 'Przejęcie firmy ' + f + '.');
+    note(s, 'Przejęto firmę ' + f + ' za ' + money(c) + '. Jej budynki (' + a.b.length + ') i budowy (' + a.r.length + ') są teraz Twoje.', 'gold', { big: true });
+    emit('firm', { f });
+    return true;
+  }
+
+  // ---------- kronika i odznaki ----------
+  function chron(s, m) { if (!s.chron) s.chron = []; s.chron.unshift({ d: Math.floor(s.day), m }); if (s.chron.length > 120) s.chron.pop(); }
+  const NORMAL = Object.keys(TYPE).filter((k) => !TYPE[k].mega);
+  const BADGES = [
+    { id: 'cegla', n: 'Pierwsza cegła', d: 'Oddaj pierwszy budynek', c: (s) => s.done >= 1 },
+    { id: 'dziesiec', n: 'Dziesiątka', d: 'Oddaj 10 budynków', c: (s) => s.done >= 10 },
+    { id: 'piecdziesiat', n: 'Pół setki', d: 'Oddaj 50 budynków', c: (s) => s.done >= 50 },
+    { id: 'jakosc', n: 'Mistrz jakości', d: 'Oddaj budynek z jakością 92 lub więcej', c: (s) => (s.bestQ || 0) >= 92 },
+    { id: 'zegarek', n: 'Szwajcarski zegarek', d: '10 zleceń z rzędu w terminie', c: (s) => (s.onTime || 0) >= 10 },
+    { id: 'klienci', n: 'Polecamy się', d: 'Miej 5 stałych klientów', c: (s) => (s.fans || []).length >= 5 },
+    { id: 'rodzina', n: 'Duża rodzina', d: 'Zatrudniaj 30 osób', c: (s) => s.workers.length >= 30 },
+    { id: 'flota', n: 'Własna flota', d: 'Miej 8 maszyn', c: (s) => s.mach.length >= 8 },
+    { id: 'kamienicznik', n: 'Kamienicznik', d: 'Miej 5 budynków na wynajem', c: (s) => s.plots.filter((p) => p.own && p.st === 'built').length >= 5 },
+    { id: 'baron', n: 'Baron ziemski', d: 'Miej naraz 4 działki na zapas', c: (s) => s.plots.filter((p) => p.land).length >= 4 },
+    { id: 'remont', n: 'Złota rączka', d: 'Wyremontuj 3 budynki', c: (s) => (s.renos || 0) >= 3 },
+    { id: 'przetargi', n: 'Pogromca przetargów', d: 'Wygraj 5 przetargów', c: (s) => (s.tenders || 0) >= 5 },
+    { id: 'zima', n: 'Zimowa ekipa', d: 'Oddaj budynek zimą', c: (s) => !!s.winter },
+    { id: 'milion', n: 'Milioner', d: 'Miej milion złotych na koncie', c: (s) => s.cash >= 1e6 },
+    { id: 'paleta', n: 'Pełna paleta', d: 'Postaw każdy rodzaj zwykłego budynku', c: (s) => NORMAL.every((k) => s.built[k]) },
+    { id: 'sasiad', n: 'Dobry sąsiad', d: 'Miej budynek z premią za sąsiedztwo +25%', c: (s) => s.plots.some((p) => p.own && p.st === 'built' && hood(s, p, p.type).f >= 1.25) },
+    { id: 'ikona', n: 'Ikona miasta', d: 'Postaw wielką inwestycję', c: (s) => s.plots.some((p) => p.mega && p.st === 'built' && p.byMe) },
+  ];
+  function checkBadges(s) {
+    if (!s.badges) s.badges = {};
+    BADGES.forEach((b) => {
+      if (s.badges[b.id] !== undefined || !b.c(s)) return;
+      s.badges[b.id] = Math.floor(s.day); addRep(s, 1); chron(s, 'Odznaka: ' + b.n + '.');
+      note(s, 'Nowa odznaka: ' + b.n + '!', 'gold'); emit('badge', { id: b.id });
+    });
+  }
+
+  // ---------- pomocnicy: kierownik kadr i mechanik ----------
+  function autoCrew(s) {
+    if (!s.auto.hire || s.workers.length >= maxWorkers(s) || !s.cands.length) return;
+    const wages = s.workers.reduce((a, w) => a + w.wage, 0);
+    if (s.cash < wages * 12 + 20000) return;
+    // ile ludzi każdego fachu brakuje na prowadzonych etapach
+    const need = {}, have = {};
+    s.workers.forEach((w) => { have[w.trade] = (have[w.trade] || 0) + 1; });
+    let want = 0;
+    s.projects.forEach((p) => { if (!runs(s, p)) return; want += TYPE[p.type].cap * 0.6; activeStages(p).forEach((i) => { const t = STAGE[p.stages[i].k].trade; need[t] = (need[t] || 0) + TYPE[p.type].cap * 0.3; }); });
+    if (s.workers.length >= Math.min(maxWorkers(s), Math.ceil(want))) return;
+    const c = s.cands.slice().sort((a, b) => ((need[b.trade] || 0) - (have[b.trade] || 0)) - ((need[a.trade] || 0) - (have[a.trade] || 0)) || (b.skill / b.wage) - (a.skill / a.wage))[0];
+    if (!c || !(need[c.trade] > (have[c.trade] || 0) - 1)) return;
+    hire(s, c.id);
+  }
+  function autoService(s) {
+    if (!s.auto.serw) return;
+    s.mach.forEach((m) => { if (m.cond < 40 && !(m.rep > s.day)) { const c = serviceCost(s, m); if (s.cash > c * 4 + 20000) { pay(s, c, 'other'); m.cond = 100; m.rep = 0; note(s, 'Mechanik wyserwisował: ' + MACH[m.k].n + ' za ' + money(c) + '.', ''); } } });
+  }
+
+  // ---------- scenariusze: gotowy start, jeden cel i limit czasu ----------
+  const allowed = (s, k) => !s.rules || !s.rules.types || s.rules.types.includes(k);
+  const ownCount = (s, ts) => s.plots.filter((p) => p.own && p.st === 'built' && ts.includes(p.type)).length;
+  const myIn = (s, d) => s.plots.filter((p) => p.d === d && p.st === 'built' && p.byMe).length;
+  const megaProg = (s, t) => { const pl = s.plots.find((p) => p.mega === t); if (!pl) return 0; if (pl.st === 'built' && pl.byMe) return 1; const p = pl.st === 'site' && s.projects.find((x) => x.id === pl.pid); return p ? 0.1 + 0.85 * projProgress(p) : 0; };
+  function boost(s, lvl, cash, crew) {
+    s.level = lvl; s.xp = LEVELS[lvl]; s.cash = cash;
+    for (let i = 0; i < crew; i++) { if (s.workers.length >= maxWorkers(s)) break; s.workers.push(makeWorker(s, TK[i % TK.length], 2 + rnd(s) * 1.5)); }
+  }
+  const SCEN = [
+    { id: 'dlug', n: 'Na kredycie', d: 'Firma po ojcu: 500 tys. zł długu w banku i pusta kasa. Spłać kredyt i odłóż milion.', days: 730, star: [400, 560],
+      goal: 'Spłać cały kredyt i miej 1 mln zł na koncie',
+      setup: (s) => { s.loan = 500000; s.cash = 100000; },
+      prog: (s) => (s.loan > 0 ? 0.5 * (1 - s.loan / 500000) : 0.5 + 0.5 * clamp(s.cash / 1e6, 0, 1)), c: (s) => s.loan <= 0 && s.cash >= 1e6 },
+    { id: 'domy', n: 'Tylko domy', d: 'Specjalizujesz się w domach. Bez kredytu, tylko garaże, domy i wille. Zbuduj osiedle na wynajem.', days: 1100, star: [650, 880],
+      goal: 'Miej 6 domów lub willi na wynajem',
+      setup: (s) => { s.rules = { types: ['garaz', 'dom', 'willa'], noLoan: true }; },
+      prog: (s) => ownCount(s, ['dom', 'willa']) / 6, c: (s) => ownCount(s, ['dom', 'willa']) >= 6 },
+    { id: 'powodz', n: 'Po powodzi', d: 'Rzeka zalała Nadrzecze i zostały same ruiny. Miasto liczy na Twoją firmę.', days: 900, star: [520, 720],
+      goal: 'Postaw 8 budynków w Nadrzeczu',
+      setup: (s) => { s.upg.socjal = 1; boost(s, 3, 1200000, 8); s.rep = 50; s.rules = { focus: 4 }; for (let n = 1; n <= 4; n++) openDistrict(s, n, false); s.plots.forEach((p) => { if (p.d === 4) { p.st = 'ruin'; p.vr = ri(s, 1, 9999); } }); s.offers = []; for (let i = 0; i < 3; i++) addOffer(s, pick(s, ['dom', 'willa', 'kamienica'])); },
+      prog: (s) => myIn(s, 4) / 8, c: (s) => myIn(s, 4) >= 8 },
+    { id: 'stadion', n: 'Wyścig o stadion', d: 'Miasto ogłasza przetarg na stadion. Konkurencja jest silna. Wygraj go i oddaj obiekt.', days: 700, star: [450, 580],
+      goal: 'Zbuduj Stadion Miejski',
+      setup: (s) => { s.upg.biuro = 3; s.upg.socjal = 3; boost(s, 5, 12e6, 30); s.rep = 55; for (let n = 1; n < RING; n++) openDistrict(s, n, false); ['koparka', 'pompa', 'zuraw'].forEach((k) => s.mach.push({ id: s.nid++, k, cond: 100, site: 0, rep: 0 })); s.offers = []; const pl = s.plots.find((p) => p.mega === 'stadion'); addOffer(s, 'stadion', pl); },
+      prog: (s) => megaProg(s, 'stadion'), c: (s) => megaProg(s, 'stadion') >= 1 },
+    { id: 'zero', n: 'Od zera', d: 'Dwóch ludzi, 80 tys. zł i zła sława po poprzednim właścicielu. Dojdź do rangi generalnego wykonawcy.', days: 1100, star: [560, 800],
+      goal: 'Awansuj na poziom 4',
+      setup: (s) => { s.cash = 80000; s.rep = 15; s.workers = s.workers.slice(0, 2); },
+      prog: (s) => clamp(s.xp / LEVELS[4], 0, 1), c: (s) => s.level >= 4 },
+  ];
+  function startScen(s, id) {
+    const S = SCEN.find((x) => x.id === id); if (!S) return;
+    S.setup(s);
+    s.scen = { id, start: Math.floor(s.day), days: S.days, end: '' };
+    s.gdone = GOALS.map((g) => g.id); s.goal = s.gdone.length;
+    s.hist = [{ d: 0, c: s.cash }];
+    chron(s, 'Scenariusz: ' + S.n + '.');
+  }
+  function checkScen(s) {
+    const sc = s.scen; if (!sc || sc.end) return;
+    const S = SCEN.find((x) => x.id === sc.id), used = Math.floor(s.day) - sc.start;
+    if (S.c(s)) {
+      sc.end = 'win'; sc.used = used; sc.stars = used <= S.star[0] ? 3 : used <= S.star[1] ? 2 : 1;
+      chron(s, 'Scenariusz zaliczony: ' + S.n + ', gwiazdki ' + sc.stars + '.');
+      emit('scen', { win: true, stars: sc.stars, used });
+    } else if (used > S.days) {
+      sc.end = 'lose'; chron(s, 'Scenariusz nieudany: ' + S.n + '.'); emit('scen', { win: false });
+    }
+  }
+  const scenView = (s) => { const sc = s.scen; if (!sc) return null; const S = SCEN.find((x) => x.id === sc.id); return { S, sc, p: clamp(S.prog(s), 0, 1), left: Math.max(0, S.days - (Math.floor(s.day) - sc.start)) }; };
+
+  // ---------- ekipa ----------
+  function hire(s, id) {
+    const i = s.cands.findIndex((c) => c.id === id);
+    if (i < 0) return 'Kandydat zrezygnował.';
+    if (s.workers.length >= maxWorkers(s)) return 'Brak miejsc. Rozbuduj zaplecze socjalne.';
+    const w = s.cands.splice(i, 1)[0];
+    w.since = s.day; s.workers.push(w);
+    dispatch(s);
+    note(s, 'Zatrudniono: ' + w.n + ' (' + TRADE[w.trade].n.toLowerCase() + ').', 'ok');
+    return w;
+  }
+  function fire(s, id) {
+    const w = s.workers.find((x) => x.id === id);
+    if (!w) return;
+    pay(s, w.wage * 5, 'lab');
+    s.workers = s.workers.filter((x) => x !== w);
+    s.workers.forEach((x) => { x.morale = clamp(x.morale - 3, 0, 100); });
+    dispatch(s);
+    note(s, w.n + ' odchodzi z firmy. Odprawa: ' + money(w.wage * 5) + '.', 'warn');
+  }
+  function bonus(s) {
+    const c = s.workers.length * 350;
+    if (s.cash < c) return 'Brakuje pieniędzy na premię.';
+    if (s.bonusDay > s.day) return 'Premia była niedawno. Poczekaj kilka dni.';
+    pay(s, c, 'lab'); s.bonusDay = s.day + 7;
+    s.workers.forEach((w) => { w.morale = clamp(w.morale + 14, 0, 100); });
+    note(s, 'Premia wypłacona. Ekipa zadowolona.', 'ok');
+    return true;
+  }
+  function pin(s, wid, pid) {
+    const w = s.workers.find((x) => x.id === wid);
+    if (!w) return;
+    if (pid === 'auto') { w.pin = false; } else { w.pin = true; w.site = pid | 0; }
+    dispatch(s);
+  }
+
+  function dispatch(s) {
+    const pr = s.projects.filter((p) => runs(s, p));
+    const ids = new Set(s.projects.map((p) => p.id));
+    const cnt = {};
+    s.projects.forEach((p) => { cnt[p.id] = 0; });
+    s.workers.forEach((w) => {
+      if (w.pin && w.site && !ids.has(w.site)) { w.pin = false; w.site = 0; }
+      if (!w.pin) w.site = 0;
+      if (w.site && cnt[w.site] !== undefined) cnt[w.site]++;
+    });
+    const urg = (p) => {
+      const left = Math.max(1, p.deadline - s.day);
+      return (p.prio === 2 ? 100 : p.prio === 0 ? -100 : 0) + remainWork(p) / (TYPE[p.type].cap * left) * 10;
+    };
+    pr.sort((a, b) => urg(b) - urg(a));
+    const need = new Map();
+    pr.forEach((p) => {
+      const t = {};
+      activeStages(p).forEach((i) => { t[STAGE[p.stages[i].k].trade] = 1; });
+      need.set(p, t);
+    });
+    let pool = s.workers.filter((w) => !w.pin && !w.sick);
+    pool.sort((a, b) => b.skill - a.skill);
+    const give = (w, p) => { w.site = p.id; cnt[p.id]++; pool = pool.filter((x) => x !== w); };
+    // najpierw fachowcy do swoich etapów, po kolei na każdą budowę
+    for (let go = true; go;) {
+      go = false;
+      for (const p of pr) {
+        const n = p.prio === 2 ? 2 : 1;
+        for (let i = 0; i < n; i++) {
+          if (cnt[p.id] >= TYPE[p.type].cap) break;
+          const w = pool.find((x) => need.get(p)[x.trade]);
+          if (w) { give(w, p); go = true; }
+        }
+      }
+    }
+    // reszta jako pomocnicy
+    while (pool.length) {
+      let best = null, bs = 1;
+      pr.forEach((p) => { const f = cnt[p.id] / TYPE[p.type].cap - (p.prio - 1) * 0.3; if (cnt[p.id] < TYPE[p.type].cap && f < bs) { bs = f; best = p; } });
+      if (!best) break;
+      give(pool[0], best);
+    }
+    allocMach(s);
+  }
+
+  function allocMach(s) {
+    const free = {};
+    s.mach.forEach((m) => { m.site = 0; if (m.cond > 8 && !(m.rep > s.day)) (free[m.k] = free[m.k] || []).push(m); });
+    s.projects.slice().sort((a, b) => b.prio - a.prio || a.deadline - b.deadline).forEach((p) => {
+      p.rented = []; p.machs = [];
+      if (!runs(s, p)) return;
+      const crew = s.workers.some((w) => w.site === p.id && !w.sick);
+      if (!crew) return;
+      const seen = {};
+      activeStages(p).forEach((i) => {
+        const k = needMach(p.type, p.stages[i].k);
+        if (!k || seen[k]) return;
+        seen[k] = 1;
+        const own = (free[k] || []).shift();
+        if (own) { own.site = p.id; p.machs.push(k); } else { p.rented.push(k); p.machs.push(k); }
+      });
+    });
+  }
+
+  // ---------- materiały ----------
+  const deliv = (s) => { const d = s.mach.some((m) => m.k === 'tir' && m.cond > 8) ? { c: 250, t: 0.5 } : { c: 900, t: 1 }; return megaBuilt(s, 'dworzec') ? { c: d.c / 2, t: d.t / 2 } : d; };
+  const disc = (s, k, q) => { const v = q * MAT[k].p; return v > 150000 ? 0.94 : v > 50000 ? 0.97 : 1; };
+  function order(s, k, q, direct) {
+    q = Math.max(0.1, Math.round(q * 10) / 10);
+    const d = deliv(s), c = q * s.price[k] * disc(s, k, q) * (direct ? 1.07 : 1) + d.c;
+    if (!direct) {
+      if (stockVol(s) + q * MAT[k].vol > capacity(s) + 0.01) return 'Magazyn tego nie pomieści.';
+      if (s.cash < c) return 'Brakuje pieniędzy na zamówienie.';
+    }
+    pay(s, c, 'mat');
+    s.orders.push({ k, q, at: s.day + d.t, direct: direct || 0 });
+    emit('truck', { plot: direct ? s.projects.find((p) => p.id === direct).plot : -1 });
+    return c;
+  }
+  function sellMat(s, k) {
+    const q = s.stock[k]; if (q <= 0) return;
+    const v = q * s.price[k] * 0.7; s.stock[k] = 0; earn(s, v);
+    note(s, 'Sprzedano zapas: ' + MAT[k].n.toLowerCase() + ' za ' + money(v) + '.', 'ok');
+  }
+  // ile materiału brakuje na wszystkie prowadzone budowy
+  function demand(s) {
+    const d = {}; MK.forEach((k) => { d[k] = 0; });
+    s.projects.forEach((p) => p.stages.forEach((st) => { for (const k in st.mat) d[k] += st.mat[k] * (1 - st.done); }));
+    return d;
+  }
+  const incoming = (s, k) => s.orders.reduce((a, o) => a + (o.k === k ? o.q : 0), 0);
+  function autoBuy(s) {
+    if (!s.auto.mat) return;
+    // zapas na około 3 dni pracy każdej budowy, kupowany z dopłatą za dostawę prosto na plac
+    const want = {}, who = {};
+    s.projects.forEach((p) => {
+      if (!runs(s, p)) return;
+      const crew = s.workers.filter((w) => w.site === p.id && !w.sick).length;
+      if (!crew) return;
+      activeStages(p).forEach((i) => {
+        const st = p.stages[i], left = 1 - st.done, f = Math.min(left, 3.2 * crew * 1.15 / st.work);
+        for (const k in st.mat) { want[k] = (want[k] || 0) + st.mat[k] * f; who[k] = p.id; }
+      });
+    });
+    for (const k in want) {
+      const miss = want[k] - s.stock[k] - incoming(s, k);
+      if (miss > want[k] * 0.35 || (miss > 0.05 && s.stock[k] + incoming(s, k) < want[k] * 0.34)) {
+        if (s.cash > debtFloor(s) * 0.8) order(s, k, miss, who[k]);
+      }
+    }
+  }
+
+  // ---------- sprzęt, rozwój, bank ----------
+  function buyMach(s, k) {
+    const c = MACH[k].buy;
+    if (s.cash < c) return 'Brakuje pieniędzy.';
+    pay(s, c, 'other');
+    s.mach.push({ id: s.nid++, k, cond: 100, site: 0, rep: 0 });
+    allocMach(s); emit('mach', {});
+    note(s, 'Kupiono: ' + MACH[k].n + '.', 'ok');
+    return true;
+  }
+  const machValue = (m) => round(MACH[m.k].buy * (0.25 + 0.4 * m.cond / 100), 500);
+  const serviceCost = (s, m) => round(MACH[m.k].buy * 0.1 * (1 - m.cond / 100) * (1 - Math.min(0.75, 0.2 * s.upg.warsztat)) + 300, 50);
+  function sellMach(s, id) {
+    const m = s.mach.find((x) => x.id === id); if (!m) return;
+    earn(s, machValue(m)); s.mach = s.mach.filter((x) => x !== m);
+    allocMach(s); emit('mach', {});
+    note(s, 'Sprzedano: ' + MACH[m.k].n + '.', 'ok');
+  }
+  function service(s, id) {
+    const m = s.mach.find((x) => x.id === id); if (!m) return;
+    const c = serviceCost(s, m);
+    if (s.cash < c) return 'Brakuje pieniędzy na serwis.';
+    pay(s, c, 'other'); m.cond = 100; m.rep = 0; allocMach(s);
+    note(s, MACH[m.k].n + ' po serwisie jak nowa.', 'ok');
+    return true;
+  }
+  function upgrade(s, k) {
+    const l = s.upg[k], c = UPG[k].cost[l];
+    if (c === undefined) return 'Maksymalny poziom.';
+    if (s.level < Math.min(MAXL, l + 1)) return 'Wymaga poziomu firmy ' + Math.min(MAXL, l + 1) + '.';
+    if (s.cash < c) return 'Brakuje pieniędzy.';
+    pay(s, c, 'other'); s.upg[k]++; emit('hq', {});
+    note(s, UPG[k].n + ': poziom ' + s.upg[k] + '.', 'ok');
+    return true;
+  }
+  function borrow(s, v) {
+    if (s.rules && s.rules.noLoan) return 'W tym scenariuszu bank nie udziela kredytów.';
+    if (s.loan + v > creditLimit(s)) return 'Bank nie da więcej.';
+    s.loan += v; s.cash += v; emit('cash', { v });
+    note(s, 'Kredyt ' + money(v) + ' na koncie.', 'ok'); return true;
+  }
+  function repay(s, v) {
+    v = Math.min(v, s.loan, Math.max(0, s.cash));
+    if (v <= 0) return 'Nie ma czego lub z czego spłacić.';
+    s.loan -= v; s.cash -= v;
+    note(s, 'Spłacono ' + money(v) + ' kredytu.', 'ok'); return true;
+  }
+
+  // ---------- zakończenie budowy ----------
+  function finish(s, p) {
+    const T = TYPE[p.type], pl = s.plots[p.plot];
+    const q = p.qw ? p.q / p.qw : 60;
+    const late = Math.max(0, Math.ceil(s.day - p.deadline));
+    s.projects = s.projects.filter((x) => x !== p);
+    Object.assign(pl, { st: 'built', type: p.type, vr: p.vr, q, day: Math.floor(s.day), own: p.own, pid: 0, ruin: 0, byMe: true, land: false, firm: '' });
+    s.done++; s.built[p.type] = (s.built[p.type] || 0) + 1;
+    const r = { type: p.type, plot: p.plot, q, late, own: p.own, days: Math.ceil(s.day - p.start), cost: p.cost };
+    if (p.own) {
+      r.pen = 0; r.bon = 0; r.value = ownValue(s, pl);
+      r.profit = r.value - p.cost.mat - p.cost.lab - p.cost.rent - p.cost.other;
+      addRep(s, 1.5 + T.lvl * 0.4);
+    } else {
+      r.pen = round(Math.min(0.3, late * 0.005) * p.price, 100);
+      r.bon = late ? 0 : round(q >= 88 ? p.price * 0.04 : q >= 80 ? p.price * 0.02 : 0, 100);
+      const last = p.price - p.paid - r.pen + r.bon;
+      earn(s, last); p.paid += last; r.last = last; r.price = p.price;
+      r.profit = p.paid - p.cost.mat - p.cost.lab - p.cost.rent - p.cost.other;
+      addRep(s, (q - 62) / 9 * (0.8 + T.lvl * 0.15) - Math.min(9, late * 0.45) + (late ? 0 : 1.2));
+    }
+    if (!p.own) {
+      s.onTime = late ? 0 : (s.onTime || 0) + 1;
+      if (!late && q >= 82 && p.client && !(s.fans || []).includes(p.client) && !T.tender) { s.fans = (s.fans || []).concat(p.client).slice(-8); r.fan = p.client; }
+    }
+    s.bestQ = Math.max(s.bestQ || 0, q);
+    const mo = dateOf(s.day).getUTCMonth(); if (mo === 11 || mo <= 1) s.winter = true;
+    if (s.built[p.type] === 1) chron(s, 'Pierwszy w historii firmy: ' + T.n.toLowerCase() + '.');
+    r.rep = Math.round(s.rep);
+    r.xp = Math.round(T.xp * clamp(q / 78, 0.6, 1.2) * (late > 10 ? 0.75 : 1) * (p.own ? 0.8 : 1));
+    addXp(s, r.xp);
+    s.workers.forEach((w) => { if (w.site === p.id) w.morale = clamp(w.morale + 5, 0, 100); });
+    emit('done', { r });
+    s.log.unshift({ d: Math.floor(s.day), m: 'Oddano: ' + T.n + '. Wynik ' + money(r.profit) + '.', k: r.profit >= 0 ? 'gold' : 'bad' });
+    if (p.type === 'wiezowiec' && !s.won) { s.won = true; emit('win', {}); }
+    if (T.mega) { chron(s, 'Wielka inwestycja: ' + T.n + '.'); addRep(s, p.type === 'stadion' ? 8 : 5); note(s, 'Wielka inwestycja gotowa: ' + T.n + '! ' + T.eff + '.', 'gold', { big: true }); }
+    dispatch(s);
+  }
+  function cancel(s, p, byClient) {
+    const pl = s.plots[p.plot];
+    s.projects = s.projects.filter((x) => x !== p);
+    pl.st = 'ruin'; pl.vr = p.vr; pl.pid = 0; pl.type = null;
+    if (!p.own) { const c = p.price * 0.1; pay(s, c, 'other'); addRep(s, -10); note(s, (byClient ? 'Klient zerwał umowę' : 'Zerwano umowę') + ': ' + TYPE[p.type].n + '. Kara ' + money(c) + '.', 'bad', { big: true }); }
+    else note(s, 'Inwestycja porzucona.', 'warn');
+    emit('site', { id: 0, plot: p.plot });
+    dispatch(s);
+  }
+
+  // ---------- zdarzenia losowe ----------
+  const site = (s) => s.projects.find((p) => p.id === s.event.pid);
+  const EVENTS = {
+    pip: { w: 1.2, c: (s) => s.projects.length, t: 'Kontrola inspekcji pracy',
+      x: () => 'Na placu stoi inspektor z teczką i prosi o dokumenty BHP.',
+      o: [['Wpuść i pokaż papiery', (s) => { if (rnd(s) < 0.4 + s.upg.bhp * 0.2) { addRep(s, 2); return 'Wszystko w porządku. Inspektor pochwalił kaski.'; } const f = 3000 + 3500 * s.level; pay(s, f, 'other'); return 'Brak barierek i dwóch szkoleń. Mandat ' + money(f) + '.'; }],
+        ['Wstrzymaj prace i posprzątaj', (s) => { s.projects.forEach((p) => { p.halt = Math.max(p.halt, s.day + 1); }); addRep(s, 1); return 'Dzień przestoju, ale kontrola bez uwag.'; }]] },
+    kradziez: { w: 1, c: (s) => stockVol(s) > 25, t: 'Nocna kradzież',
+      x: () => 'Ktoś przeciął siatkę i buszował w magazynie.',
+      o: [['Zgłoś na policję', (s) => { if (rnd(s) < 0.4) return 'Złodzieja złapano na skupie złomu. Towar wrócił.'; MK.forEach((k) => { s.stock[k] *= 0.75; }); return 'Sprawa umorzona. Przepadła ćwierć zapasów.'; }],
+        ['Wynajmij ochronę', (s) => { const c = 4000 + 1500 * s.level; pay(s, c, 'other'); MK.forEach((k) => { s.stock[k] *= 0.93; }); return 'Ochrona z psem kosztuje ' + money(c) + ', ale straty są małe.'; }]] },
+    arche: { w: 1, site: (p) => p.stages.some((x) => x.k === 'ziemne' && x.done > 0.05 && x.done < 1), t: 'Skorupy w wykopie',
+      x: () => 'Koparka wydobyła gliniane garnki. Operator twierdzi, że to pradziejowe.',
+      o: [['Wezwij archeologów', (s) => { const p = site(s); if (p) { p.halt = s.day + 4; p.deadline += 4; } addRep(s, 4); return 'Cztery dni przerwy i przesunięty termin. Gazeta napisała o odpowiedzialnej firmie.'; }],
+        ['Kop dalej, nikt nie widział', (s) => { if (rnd(s) < 0.4) { const f = 15000 + 12000 * s.level; pay(s, f, 'other'); addRep(s, -8); return 'Ktoś widział. Kara ' + money(f) + ' i wstyd w powiecie.'; } return 'Cisza. Garnki wróciły do ziemi.'; }]] },
+    sasiad: { w: 1.1, site: () => true, t: 'Sąsiad ma dość hałasu',
+      x: () => 'Pan z naprzeciwka puszcza disco polo w stronę budowy i grozi pozwem.',
+      o: [['Zanieś ciasto i przeproś (1 200 zł)', (s) => { pay(s, 1200, 'other'); addRep(s, 1); return 'Ciasto zadziałało. Sąsiad sam podaje narzędzia.'; }],
+        ['Zrób dzień ciszy', (s) => { const p = site(s); if (p) p.halt = s.day + 1; return 'Dzień bez młotów. Sąsiad odpuścił.'; }],
+        ['Ignoruj', (s) => { addRep(s, -3); return 'Długi wątek na osiedlowym forum. Renoma spada.'; }]] },
+    zmiana: { w: 1.3, site: (p) => !p.own && p.stages.some((x) => x.k === 'konstr' && x.done < 0.8), t: 'Klient zmienia projekt',
+      x: () => 'Inwestor obejrzał coś w internecie i chce przestawić ściany.',
+      o: [['Zgoda, za dopłatą', (s) => { const p = site(s); if (!p) return 'Temat upadł.'; const d = round(p.price * 0.09, 500); p.price += d; p.stages.forEach((x) => { if (x.done < 1) x.work = Math.round(x.work * 1.1); }); p.deadline += 2; return 'Aneks na ' + money(d) + ', dwa dni więcej i 10% więcej pracy.'; }],
+        ['Trzymamy się projektu', (s) => { if (rnd(s) < 0.5) { addRep(s, -2); return 'Klient się obraził, ale umowa to umowa.'; } return 'Klient przyznał rację.'; }]] },
+    podwyzka: { w: 1.1, who: true, t: 'Rozmowa o podwyżce',
+      x: (s, w) => w.n + ' puka do biura: „Szefie, ceny rosną, a ja robię za dwóch”.',
+      o: [['Daj 12% więcej', (s, w) => { w.wage = round(w.wage * 1.12, 5); w.morale = clamp(w.morale + 25, 0, 100); return 'Nowa stawka: ' + money(w.wage) + ' dziennie.'; }],
+        ['Jednorazowa premia', (s, w) => { pay(s, w.wage * 5, 'lab'); w.morale = clamp(w.morale + 10, 0, 100); return 'Premia ' + money(w.wage * 5) + ' załatwiła sprawę.'; }],
+        ['Nie teraz', (s, w) => { w.morale = clamp(w.morale - 28, 0, 100); return 'Drzwi trzasnęły. Morale spada.'; }]] },
+    podkup: { w: 0.8, who: 'best', c: (s) => s.workers.length > 5, t: 'Konkurencja podkupuje fachowca',
+      x: (s, w) => w.n + ' dostaje ofertę od konkurencji.',
+      o: [['Przebij stawkę (+20%)', (s, w) => { w.wage = round(w.wage * 1.2, 5); w.morale = clamp(w.morale + 20, 0, 100); return 'Zostaje w firmie.'; }],
+        ['Odwołaj się do lojalności', (s, w) => { if (rnd(s) * 100 < w.morale * 0.8) return '„Z wami zaczynałem, z wami skończę”. Zostaje.'; s.workers = s.workers.filter((x) => x !== w); dispatch(s); return 'Nie wyszło. Szukaj następcy.'; }]] },
+    sponsor: { w: 0.8, t: 'Lokalny klub szuka sponsora',
+      x: () => 'Prezes LKS Orzeł Dębowiec proponuje logo firmy na koszulkach juniorów.',
+      o: [['Sponsoruj', (s) => { const c = 3000 + 3000 * s.level; pay(s, c, 'other'); addRep(s, 4); return 'Wydatek ' + money(c) + '. Juniorzy wygrali 5:1, renoma rośnie.'; }],
+        ['Odmów grzecznie', () => 'Prezes poszedł do piekarni.']] },
+    promo: { w: 1.1, c: (s) => capacity(s) - stockVol(s) > 60, t: 'Wyprzedaż w hurtowni',
+      x: () => 'Hurtownia czyści plac: pustaki i cegła 40% taniej, do wzięcia od ręki.',
+      o: [['Bierz, ile wejdzie (do 60 palet)', (s) => { const q = Math.floor(Math.min(60, (capacity(s) - stockVol(s)) / 1.5)), c = q * s.price.cegla * 0.6; if (q < 1) return 'Magazyn jest pełny, okazja przepadła.'; if (s.cash < c) return 'Za mało gotówki, okazja uciekła.'; pay(s, c, 'mat'); s.stock.cegla += q; return q + ' palet za ' + money(c) + '.'; }],
+        ['Nie potrzebuję', () => 'Wzięła konkurencja.']] },
+    niewypal: { w: 0.5, site: (p) => p.stages.some((x) => x.k === 'ziemne' && x.done < 1), t: 'Niewypał w wykopie',
+      x: () => 'Łyżka koparki zadzwoniła o coś metalowego. Z lotkami.',
+      o: [['Ewakuacja i saperzy', (s) => { const p = site(s); if (p) { p.halt = s.day + 2; p.deadline += 2; } addRep(s, 1); return 'Saperzy zabrali pamiątkę. Termin przesunięty o dwa dni.'; }]] },
+    rura: { w: 1, site: (p) => activeStages(p).some((i) => ['ziemne', 'fund'].includes(p.stages[i].k)), t: 'Pęknięta rura',
+      x: () => 'Na mapie jej nie było. Teraz jest fontanna.',
+      o: [['Pogotowie wodociągowe', (s) => { const c = 4500 + 1500 * s.level; pay(s, c, 'other'); return 'Naprawione w godzinę za ' + money(c) + '.'; }],
+        ['Naprawimy sami', (s) => { const p = site(s); if (p) p.halt = s.day + 1.5; return 'Półtora dnia w kaloszach, ale za darmo.'; }]] },
+    tv: { w: 0.7, site: (p) => projProgress(p) > 0.3, t: 'Telewizja na budowie',
+      x: () => 'Lokalna stacja chce nakręcić materiał o Twojej firmie.',
+      o: [['Zapraszamy', (s) => { const p = site(s), q = p && p.qw ? p.q / p.qw : 60; if (q + rr(s, -8, 8) > 72) { addRep(s, 5); return 'Piękne ujęcia, równe ściany. Renoma rośnie.'; } addRep(s, -2); return 'Kamera najechała na krzywy narożnik.'; }],
+        ['Nie teraz', () => 'Pojechali kręcić reportaż o dziurach w drodze.']] },
+    paczki: { w: 0.9, c: (s) => s.workers.length > 2, t: 'Ekipa ma ochotę na pączki',
+      x: () => 'Ktoś wspomniał o pączkach i od rana nikt nie mówi o niczym innym.',
+      o: [['Pączki dla wszystkich', (s) => { const c = s.workers.length * 40; pay(s, c, 'other'); s.workers.forEach((w) => { w.morale = clamp(w.morale + 9, 0, 100); }); return 'Koszt ' + money(c) + ', a morale jak po wypłacie.'; }],
+        ['Pączki po fajrancie', (s) => { s.workers.forEach((w) => { w.morale = clamp(w.morale - 3, 0, 100); }); return 'Westchnienia słychać było na trzeciej działce.'; }]] },
+    odkup: { w: 1, lot: (p) => p.land && p.st !== 'site', t: 'Ktoś chce Twoją działkę',
+      x: (s) => { const p = lot(s); return p ? 'Deweloper z Warszawy chce odkupić działkę ' + (p.id + 1) + ' (' + DIST[p.d || 0].n + ') za ' + money(round(landValue(s, p) * 1.35, 1000)) + '. Płaci od ręki.' : 'Deweloper zrezygnował.'; },
+      o: [['Sprzedaj', (s) => { const p = lot(s); if (!p || !p.land) return 'Temat upadł.'; const v = round(landValue(s, p) * 1.35, 1000); earn(s, v); p.land = false; emit('plot', { plot: p.id }); return 'Działka sprzedana za ' + money(v) + '.'; }],
+        ['Zostawiam sobie', () => 'Deweloper obiecał, że jeszcze zadzwoni.']] },
+    radny: { w: 0.8, c: (s) => { const D = DIST[s.distOpen]; return !!D && s.level >= Math.max(2, D.lvl - 1) && s.level < D.lvl + 1; }, t: 'Miasto szuka partnera',
+      x: (s) => { const D = DIST[s.distOpen]; return D ? 'Urząd chce szybciej uzbroić teren pod dzielnicę ' + D.n + '. Jeśli firma dołoży ' + money(round(D.cost * 0.6, 1000)) + ' do drogi i kanalizacji, plan przejdzie na najbliższej sesji.' : 'Urząd wycofał ogłoszenie.'; },
+      o: [['Dokładamy się', (s) => { const D = DIST[s.distOpen]; if (!D) return 'Wszystko jest już otwarte.'; const c = round(D.cost * 0.6, 1000); if (s.cash < c) return 'Za mało gotówki. Miasto poczeka na budżet.'; pay(s, c, 'other'); addRep(s, 2); openDistrict(s, s.distOpen, true); return 'Uchwała przeszła. Grunty w tej dzielnicy będą dla Ciebie o 30% tańsze.'; }],
+        ['Nie teraz', () => 'Urząd poczeka na pieniądze z budżetu.']] },
+    najemca: { w: 0.9, lot: (p) => p.own && p.st === 'built', t: 'Telefon od najemcy',
+      x: (s) => { const p = lot(s); return 'W budynku ' + (p ? TYPE[p.type].n.toLowerCase() + ' na działce ' + (p.id + 1) : '') + ' pękła rura i zalało dwa mieszkania. Najemcy czekają na decyzję.'; },
+      o: [['Remont od ręki', (s) => { const p = lot(s), c = p ? round(2000 + ownRent(s, p) * 4, 100) : 2000; pay(s, c, 'other'); addRep(s, 1); return 'Hydraulik i malarz za ' + money(c) + '. Najemcy polecają Cię znajomym.'; }],
+        ['Niech poczekają', (s) => { const p = lot(s); if (p) p.q = Math.max(30, p.q - 6); addRep(s, -3); return 'Grzyb na ścianie obniżył wartość budynku, a opinia poszła w świat.'; }]] },
+    boom: { w: 0.6, c: (s) => s.level >= 2 && s.market < 1.15, t: 'Tanieją kredyty',
+      x: () => 'Banki obniżyły marże. Ludzie ruszyli kupować mieszkania i domy.',
+      o: [['Dobra wiadomość', (s) => { s.market = clamp(s.market + 0.08, 0.82, 1.22); return 'Ceny nieruchomości rosną. Twoje grunty i budynki są warte więcej.'; }]] },
+    kryzys: { w: 0.5, c: (s) => s.level >= 4 && s.day > 200 && !(s.crisis > s.day - 120), t: 'Kryzys na rynku',
+      x: () => 'Banki zakręciły kurek. Ceny nieruchomości lecą, a inwestorzy na dwa miesiące wstrzymują nowe zlecenia.',
+      o: [['Zaciskamy pasa', (s) => { s.market = clamp(s.market - 0.16, 0.82, 1.22); s.crisis = s.day + 60; return 'Mniej zleceń i tańsze grunty. Kto ma gotówkę, kupuje teraz okazyjnie.'; }]] },
+    inflacja: { w: 0.5, c: (s) => s.level >= 4 && !(s.infl > s.day - 60), t: 'Drożeją materiały',
+      x: () => 'Huty i cementownie zapowiadają podwyżki. Przez półtora miesiąca materiały będą wyraźnie droższe.',
+      o: [['Rozumiem', (s) => { s.infl = s.day + 45; return 'Ceny będą rosły z dnia na dzień. Kto ma pełny magazyn, ten zyska.'; }]] },
+    strajk: { w: 0.6, c: (s) => s.workers.length >= 15, t: 'Związek zawodowy stawia warunki',
+      x: () => 'Ekipy chcą podwyżki o 8%. Bez porozumienia jutro staną wszystkie budowy.',
+      o: [['Podwyżka 8% dla wszystkich', (s) => { s.workers.forEach((w) => { w.wage = round(w.wage * 1.08, 5); w.morale = clamp(w.morale + 15, 0, 100); }); return 'Porozumienie podpisane, ekipy zadowolone.'; }],
+        ['Negocjuj 4%', (s) => { s.workers.forEach((w) => { w.wage = round(w.wage * 1.04, 5); }); if (rnd(s) < 0.5) return 'Kompromis przyjęty.'; s.projects.forEach((p) => { p.halt = Math.max(p.halt, s.day + 2); }); s.workers.forEach((w) => { w.morale = clamp(w.morale - 8, 0, 100); }); return 'Część ekip i tak strajkowała przez dwa dni.'; }],
+        ['Odmów', (s) => { s.projects.forEach((p) => { p.halt = Math.max(p.halt, s.day + 4); }); s.workers.forEach((w) => { w.morale = clamp(w.morale - 20, 0, 100); }); addRep(s, -3); return 'Cztery dni strajku, a o firmie piszą gazety.'; }]] },
+    skarbowka: { w: 0.5, c: (s) => s.cash > 3e6, t: 'Kontrola skarbowa',
+      x: () => 'Urząd skarbowy chce przejrzeć faktury z ostatnich trzech lat.',
+      o: [['Pełna współpraca', (s) => { if (rnd(s) < 0.65) return 'Wszystko się zgadza. Kontrolerzy wyszli po tygodniu.'; const f = round(s.cash * 0.012, 1000); pay(s, f, 'other'); return 'Kilka faktur bez pokrycia. Dopłata ' + money(f) + '.'; }],
+        ['Wynajmij kancelarię', (s) => { const f = round(Math.min(s.cash * 0.005, 600000), 1000); pay(s, f, 'other'); return 'Kancelaria kosztowała ' + money(f) + ', kontrola bez uwag.'; }]] },
+    kupiec: { w: 0.8, lot: (p) => p.own && p.st === 'built' && TYPE[p.type].lvl >= 3, t: 'Fundusz chce kupić budynek',
+      x: (s) => { const p = lot(s); return p ? 'Zagraniczny fundusz oferuje ' + money(round(ownValue(s, p) * 1.3, 1000)) + ' za ' + TYPE[p.type].n.toLowerCase() + ' na działce ' + (p.id + 1) + '. To 30% ponad wycenę.' : 'Fundusz się wycofał.'; },
+      o: [['Sprzedaj', (s) => { const p = lot(s); if (!p || !p.own) return 'Temat upadł.'; const v = round(ownValue(s, p) * 1.3, 1000); earn(s, v); p.own = false; emit('plot', { plot: p.id }); return 'Sprzedane za ' + money(v) + '.'; }],
+        ['Nie sprzedaję', () => 'Fundusz zostawił wizytówkę.']] },
+    koncert: { w: 1.2, c: (s) => s.plots.some((p) => p.mega === 'arena' && p.st === 'built' && p.own), t: 'Wielka gwiazda w hali',
+      x: () => 'Agencja proponuje koncert światowej gwiazdy. Możesz zorganizować go sam albo wynająć halę.',
+      o: [['Organizujemy sami (600 000 zł)', (s) => { pay(s, 600000, 'other'); const v = round(rr(s, 0.2, 2.6) * 1e6, 10000); earn(s, v); addRep(s, 2); return v > 600000 ? 'Komplet publiczności! Wpływy ' + money(v) + '.' : 'Połowa sali pusta. Wpływy tylko ' + money(v) + '.'; }],
+        ['Wynajmij halę (+400 000 zł)', (s) => { earn(s, 400000); return 'Pewne 400 000 zł bez ryzyka.'; }]] },
+    mecz: { w: 1, c: (s) => megaBuilt(s, 'stadion'), t: 'Derby na stadionie',
+      x: () => 'Całe miasto żyje meczem. Klub proponuje Twoje logo na bandach.',
+      o: [['Wykup bandy (250 000 zł)', (s) => { pay(s, 250000, 'other'); addRep(s, 4); return 'Logo w telewizji, renoma rośnie.'; }],
+        ['Nie tym razem', () => 'Wygrali 2:1, ale bez Twojego logo.']] },
+  };
+  const lot = (s) => (s.event && s.event.lot !== undefined ? s.plots[s.event.lot] : null);
+  function rollEvent(s) {
+    const av = [];
+    for (const id in EVENTS) {
+      const E = EVENTS[id];
+      if (id === s.lastEv || (E.c && !E.c(s))) continue;
+      let pid = 0;
+      if (E.site) { const c = s.projects.filter(E.site); if (!c.length) continue; pid = pick(s, c).id; }
+      let lt;
+      if (E.lot) { const c = s.plots.filter(E.lot); if (!c.length) continue; lt = pick(s, c).id; }
+      if (E.who && !s.workers.length) continue;
+      av.push({ id, pid, w: E.w, lot: lt });
+    }
+    if (!av.length) return;
+    let r = rnd(s) * av.reduce((a, e) => a + e.w, 0), i = 0;
+    while ((r -= av[i].w) > 0 && i < av.length - 1) i++;
+    const E = EVENTS[av[i].id];
+    let wid = 0;
+    if (E.who) wid = (E.who === 'best' ? s.workers.slice().sort((a, b) => b.skill - a.skill)[0] : pick(s, s.workers)).id;
+    s.event = { id: av[i].id, pid: av[i].pid, wid };
+    if (av[i].lot !== undefined) s.event.lot = av[i].lot;
+    s.lastEv = av[i].id;
+    emit('event', {});
+  }
+  function eventView(s) {
+    if (!s.event) return null;
+    const E = EVENTS[s.event.id], w = s.workers.find((x) => x.id === s.event.wid);
+    if (E.who && !w) { s.event = null; return null; }
+    const p = s.event.pid && site(s);
+    const l = lot(s);
+    return { id: s.event.id, t: E.t, x: E.x(s, w), o: E.o.map((a) => a[0]), where: p ? TYPE[p.type].n : '', plot: p ? p.plot : l ? l.id : -1 };
+  }
+  function resolveEvent(s, i) {
+    if (!s.event) return '';
+    const E = EVENTS[s.event.id], w = s.workers.find((x) => x.id === s.event.wid);
+    const msg = E.o[i][1](s, w);
+    s.log.unshift({ d: Math.floor(s.day), m: E.t + ': ' + msg, k: '' });
+    s.event = null; dispatch(s);
+    return msg;
+  }
+
+  // ---------- cele ----------
+  // id pozwala dopisywać cele w środku listy bez psucia starych zapisów
+  const GOALS = [
+    { id: 'umowa', t: 'Podpisz pierwszą umowę', h: 'Otwórz Zlecenia i wybierz ofertę. Dostaniesz 20% zaliczki.', c: (s) => s.projects.length + s.done > 0, r: 5000 },
+    { id: 'piec', t: 'Zatrudnij piątą osobę', h: 'Brakuje instalatora, a fachowiec pracuje ponad dwa razy szybciej niż pomocnik.', c: (s) => s.workers.length >= 5, r: 5000 },
+    { id: 'oddaj', t: 'Oddaj pierwszą budowę', h: 'Pilnuj terminu. Kliknij plac, aby zobaczyć etapy.', c: (s) => s.done >= 1, r: 10000 },
+    { id: 'dwie', t: 'Prowadź dwie budowy naraz', h: 'Gdy murarze kończą na jednej, od razu przechodzą na drugą.', c: (s) => s.projects.length >= 2, r: 8000 },
+    { id: 'lvl2', t: 'Awansuj na poziom 2', h: 'Doświadczenie dostajesz za każdy oddany budynek.', c: (s) => s.level >= 2, r: 15000 },
+    { id: 'koparka', t: 'Kup własną koparkę', h: 'Wynajem kosztuje 1 500 zł dziennie. Własna szybko się zwraca.', c: (s) => s.mach.some((m) => m.k === 'koparka'), r: 12000 },
+    { id: 'biuro', t: 'Rozbuduj biuro', h: 'Zakładka Firma. Każdy poziom to jedna budowa więcej.', c: (s) => s.upg.biuro >= 1, r: 15000 },
+    { id: 'wlasne', t: 'Postaw coś na własny rachunek', h: 'Kliknij wolną działkę, kup ją i zbuduj dom na sprzedaż lub wynajem.', c: (s) => s.plots.some((p) => p.own) || s.ownDone, r: 25000 },
+    { id: 'grunt', t: 'Kup działkę na zapas', h: 'Zakładka Miasto pokazuje wolne grunty. Ziemia drożeje, gdy okolica się zabudowuje.', c: (s) => s.plots.some((p) => p.land) || s.landDone, r: 12000 },
+    { id: 'renoma', t: 'Zdobądź renomę 60', h: 'Liczy się jakość i terminy. Wyższa renoma daje lepsze ceny.', c: (s) => s.rep >= 60, r: 30000 },
+    { id: 'hala', t: 'Zbuduj halę lub kamienicę', h: 'Odblokujesz je na poziomie 3. Potrzebny będzie żuraw.', c: (s) => (s.built.hala || 0) + (s.built.kamienica || 0) > 0, r: 40000 },
+    { id: 'dzielnica', t: 'Postaw budynek w nowej dzielnicy', h: 'Miasto otwiera nowe dzielnice, gdy kończą się wolne działki. Zobacz zakładkę Miasto.', c: (s) => s.plots.some((p) => p.d > 0 && p.byMe && p.st === 'built'), r: 40000 },
+    { id: 'ludzie20', t: 'Zatrudniaj 20 osób', h: 'Rozbuduj zaplecze socjalne, żeby zrobić miejsce.', c: (s) => s.workers.length >= 20, r: 50000 },
+    { id: 'przetarg', t: 'Wygraj przetarg publiczny', h: 'Szkoła czeka od poziomu 4. Cena waży 70%, renoma 30%.', c: (s) => (s.built.szkola || 0) + (s.built.szpital || 0) > 0 || s.projects.some((p) => p.type === 'szkola' || p.type === 'szpital'), r: 80000 },
+    { id: 'blok', t: 'Oddaj blok mieszkalny', h: 'Siedem pięter i sporo betonu.', c: (s) => (s.built.blok || 0) > 0, r: 120000 },
+    { id: 'czynsz', t: 'Zarabiaj 4 000 zł dziennie z czynszów', h: 'Bloki i kamienice na własność dają stały dochód. Lepsza okolica to wyższy czynsz.', c: (s) => rentTotal(s) >= 4000, r: 100000 },
+    { id: 'mln5', t: 'Miej 5 mln zł na koncie', h: 'Wieżowiec pochłania gotówkę, zanim zapłaci.', c: (s) => s.cash >= 5e6, r: 150000 },
+    { id: 'wiezowiec', t: 'Zbuduj wieżowiec', h: 'Ostatni sprawdzian. Poziom 6.', c: (s) => (s.built.wiezowiec || 0) > 0, r: 1000000 },
+    { id: 'metropolia', t: 'Miasto na 12 000 mieszkańców', h: 'Każdy blok i wieża to nowi mieszkańcy. Otwórz wszystkie dzielnice.', c: (s) => population(s) >= 12000, r: 500000 },
+    { id: 'przejecie', t: 'Przejmij firmę konkurencji', h: 'Zakładka Firma, ranking firm. Dostaniesz jej budynki na wynajem i rozpoczęte budowy.', c: (s) => (s.bought || []).length > 0, r: 500000 },
+    { id: 'mega', t: 'Postaw wielką inwestycję', h: 'Tereny za obwodnicą otwierają się z ostatnią dzielnicą. Stadion i dworzec idą w przetargu, wieżę i halę budujesz sam.', c: (s) => s.plots.some((p) => p.mega && p.st === 'built' && p.byMe), r: 1000000 },
+    { id: 'top1', t: 'Zostań pierwszą firmą w regionie', h: 'Ranking liczy gotówkę, nieruchomości, grunty i sprzęt.', c: (s) => ranking(s)[0].me, r: 1500000 },
+    { id: 'wartosc', t: 'Wartość firmy 150 mln zł', h: 'Wynajem, wielkie inwestycje i przejęcia budują majątek najszybciej.', c: (s) => companyValue(s) >= 1.5e8, r: 3000000 },
+    { id: 'monopol', t: 'Przejmij całą konkurencję', h: 'Każde przejęcie to budynki i budowy rywala, ale cena rośnie z jego majątkiem.', c: (s) => activeFirms(s).length === 0, r: 5000000 },
+    { id: 'wszystkie', t: 'Wszystkie cztery wielkie inwestycje', h: 'Stadion, dworzec, wieża i hala. Miasto zapamięta Twoją firmę.', c: (s) => MEGA.every((m) => megaBuilt(s, m.type)), r: 8000000 },
+  ];
+  const OLD_GOALS = ['umowa', 'piec', 'oddaj', 'dwie', 'lvl2', 'koparka', 'biuro', 'wlasne', 'renoma', 'hala', 'ludzie20', 'przetarg', 'blok', 'mln5', 'wiezowiec'];
+  const goalOf = (s) => GOALS.find((g) => !s.gdone.includes(g.id)) || null;
+  function checkGoals(s) {
+    if (s.scen && !s.scen.end) return;
+    const g = goalOf(s);
+    if (g && g.c(s)) {
+      s.gdone.push(g.id); s.goal = s.gdone.length; earn(s, g.r);
+      note(s, 'Cel wykonany: ' + g.t + '. Nagroda ' + money(g.r) + '.', 'gold');
+      emit('goal', {});
+    }
+  }
+  // starsze zapisy: brak dzielnic, konkurencji i listy celów
+  function migrate(s) {
+    if (!s.gdone) s.gdone = OLD_GOALS.slice(0, s.goal || 0);
+    if (!s.dist) { s.dist = [{ open: 0, paid: false }]; s.distOpen = 1; s.distDay = 0; }
+    if (!s.rivals) s.rivals = [];
+    s.plots.forEach((p) => { if (p.d === undefined) p.d = 0; });
+    if (!s.bought) s.bought = [];
+    if (s.auto.hire === undefined) { s.auto.hire = false; s.auto.serw = false; }
+    if (!s.fans) s.fans = [];
+    if (!s.badges) s.badges = {};
+    if (!s.chron) { s.chron = []; chron(s, 'Kronika firmy założona.'); }
+    s.plots.forEach((p) => { if (p.mega) p.d = 99; });
+    if (s.distOpen >= RING) addMegaPlots(s);
+    return s;
+  }
+
+  // ---------- upływ czasu ----------
+  function newWeather(s) {
+    const m = dateOf(s.day).getUTCMonth(); // 0 = styczeń
+    const win = m === 11 || m <= 1, fall = m >= 8 && m <= 10, sum = m >= 5 && m <= 7;
+    const tab = win ? { chmury: 4, slonce: 2, snieg: 4 } : fall ? { chmury: 4, slonce: 3, deszcz: 3, burza: 0.4 } : sum ? { slonce: 6, chmury: 2, deszcz: 1, burza: 1 } : { slonce: 4, chmury: 3, deszcz: 2, burza: 0.5 };
+    const ks = Object.keys(tab); let r = rnd(s) * ks.reduce((a, k) => a + tab[k], 0), i = 0;
+    while ((r -= tab[ks[i]]) > 0 && i < ks.length - 1) i++;
+    s.weather = ks[i]; s.wdays = s.weather === 'burza' ? 1 : ri(s, 1, 4);
+    emit('weather', {});
+  }
+
+  function work(s, dt) {
+    const wf = WEATHER[s.weather].f;
+    for (const p of s.projects.slice()) {
+      p.block = '';
+      if (p.pause) { p.block = 'Wstrzymana'; continue; }
+      if (p.halt > s.day) { p.block = 'Przestój'; continue; }
+      const act = activeStages(p);
+      const crew = s.workers.filter((w) => w.site === p.id && !w.sick);
+      if (!crew.length) { p.block = 'Brak ludzi'; continue; }
+      const eff = {}, ql = {};
+      act.forEach((i) => { eff[i] = 0; ql[i] = 0; });
+      crew.forEach((w) => {
+        const own = act.find((i) => STAGE[p.stages[i].k].trade === w.trade);
+        const i = own === undefined ? act[0] : own, match = own !== undefined;
+        const e = skillF(w) * moraleF(w) * (match ? 1 : 0.45) * (s.overtime ? 1.28 : 1) * (1 + (p.pk ? p.pk.speed : 0));
+        eff[i] += e;
+        ql[i] += e * (46 + w.skill * (match ? 8.5 : 4) + w.morale * 0.16 - (s.overtime ? 7 : 0) + s.upg.szkol * 2);
+        w.skill = Math.min(5, w.skill + dt * 0.0042 * (1 + 0.5 * s.upg.szkol) * (match ? 1 : 0.4));
+      });
+      const days = (p.rented || []).reduce((a, k) => a + MACH[k].rent, 0) * dt * (p.pk ? p.pk.rent : 1);
+      if (days) { pay(s, days, 'rent'); p.cost.rent += days; }
+      const lab = crew.reduce((a, w) => a + w.wage, 0) * dt; p.cost.lab += lab;
+      let missing = null, moved = false;
+      for (const i of act) {
+        if (!eff[i]) continue;
+        const st = p.stages[i], S = STAGE[st.k];
+        let df = eff[i] * (S.out ? wf : 1) * dt / st.work;
+        df = Math.min(df, 1 - st.done);
+        if (S.overlap && p.stages[i - 1].done < 1) df = Math.min(df, Math.max(0, p.stages[i - 1].done * 0.98 - st.done));
+        let f = 1;
+        for (const k in st.mat) {
+          const q = st.mat[k] * df;
+          if (q > 0 && s.stock[k] < q) { f = Math.min(f, s.stock[k] / q); missing = k; }
+        }
+        df *= f;
+        for (const k in st.mat) { const q = st.mat[k] * df; s.stock[k] = Math.max(0, s.stock[k] - q); p.cost.mat += q * s.avg[k]; }
+        if (df > 1e-7) moved = true;
+        st.done += df;
+        p.q += ql[i] / eff[i] * df * st.work; p.qw += df * st.work;
+        if (st.done >= 0.9995) {
+          st.done = 1;
+          if (!p.own && st.k !== 'rozb') { const z = p.price * 0.1; p.paid += z; earn(s, z); }
+          if (p.stages.every((x) => x.done >= 1)) { finish(s, p); break; }
+          note(s, TYPE[p.type].n + ': etap „' + S.n + '” gotowy' + (p.own || st.k === 'rozb' ? '.' : ', transza ' + money(p.price * 0.1) + '.'), 'ok');
+          emit('stage', { pid: p.id, k: st.k });
+          dispatch(s); break;
+        }
+      }
+      if (missing && !moved) p.block = (s.auto.mat && s.cash <= debtFloor(s) * 0.8 ? 'Brak gotówki na: ' : incoming(s, missing) ? 'W drodze: ' : 'Brak: ') + MAT[missing].n.toLowerCase();
+      else if (missing) p.warn = missing; else p.warn = '';
+    }
+    rivalWork(s, dt);
+    s.mach.forEach((m) => {
+      if (m.site) {
+        m.cond = Math.max(0, m.cond - dt * 0.62 * (1 - Math.min(0.75, 0.2 * s.upg.warsztat)));
+        if (m.cond < 45 && rnd(s) < dt * 0.035) {
+          m.rep = s.day + 3; m.cond = Math.max(9, m.cond - 12); allocMach(s);
+          note(s, MACH[m.k].n + ' się zepsuła. Trzy dni w warsztacie, w tym czasie działa wynajem.', 'bad');
+        }
+      }
+    });
+  }
+
+  function daily(s) {
+    const d = Math.floor(s.day);
+    // płace i koszty stałe
+    let wages = 0;
+    s.workers.forEach((w) => { wages += w.wage * (s.overtime && w.site && !w.sick ? 1.45 : 1); });
+    pay(s, wages, 'lab');
+    const up = s.mach.reduce((a, m) => a + MACH[m.k].up, 0) + 150 + s.upg.biuro * 250 + s.upg.socjal * 120 + s.upg.magazyn * 100;
+    pay(s, up, 'other');
+    if (s.loan) pay(s, s.loan * 0.0005, 'other');
+    const lt = landTax(s); if (lt) pay(s, lt, 'other');
+    s.plots.forEach((p) => { if (p.own && p.st === 'built') { const r = ownRent(s, p); earn2(s, r); s.totals.czynsz = (s.totals.czynsz || 0) + r; } });
+    // ludzie
+    // szpital w mieście skraca zwolnienia, remiza zmniejsza ryzyko wypadków; bieżące ułatwienia budów
+    const hosp = s.plots.some((p) => p.st === 'built' && p.type === 'szpital'), fire = s.plots.some((p) => p.st === 'built' && p.type === 'remiza');
+    s.projects.forEach((p) => sitePerks(s, p));
+    const tgt = 62 + s.upg.socjal * 5 - (s.overtime ? 34 : 0) - (s.cash < 0 ? 15 : 0);
+    s.workers.forEach((w) => {
+      w.morale += (tgt - w.morale) * 0.045 + (rnd(s) - 0.5) * 1.6;
+      w.morale = clamp(w.morale, 0, 100);
+      if (w.sick) { w.sick = Math.max(0, w.sick - (hosp ? 2 : 1)); if (!w.sick) note(s, w.n + ' wraca do pracy.', 'ok'); } else if (w.site && s.projects.find((p) => p.id === w.site && !p.block)) {
+        const risk = 0.0016 * (fire ? 0.75 : 1) * (s.overtime ? 2.4 : 1) * Math.max(0.12, 1 - 0.27 * s.upg.bhp) * (s.weather === 'burza' ? 2 : 1);
+        if (rnd(s) < risk) {
+          w.sick = ri(s, 5, 14); s.injured++; pay(s, 2500, 'other'); addRep(s, -1.5);
+          note(s, 'Wypadek na budowie: ' + w.n + ' na zwolnieniu przez ' + w.sick + ' dni.', 'bad');
+        }
+      }
+    });
+    s.workers.slice().forEach((w) => {
+      if (w.morale < 16 && rnd(s) < 0.12) { s.workers = s.workers.filter((x) => x !== w); note(s, w.n + ' rzuca kaskiem i odchodzi. Morale było fatalne.', 'bad'); }
+    });
+    if (s.rep < 25) addRep(s, 0.12); // ludzie zapominają, więc z dna da się wrócić
+    // rynek
+    MK.forEach((k) => {
+      const b = MAT[k].p;
+      const bb = b * (megaBuilt(s, 'dworzec') ? 0.96 : 1) * (s.infl > s.day ? 1.22 : 1);
+      s.price[k] = clamp(s.price[k] + (bb - s.price[k]) * 0.04 + b * (rnd(s) - 0.5) * 0.055, b * 0.72, b * 1.4);
+      s.ph[k].push(Math.round(s.price[k])); if (s.ph[k].length > 60) s.ph[k].shift();
+    });
+    s.market = clamp(s.market + (1 - s.market) * 0.02 + (rnd(s) - 0.5) * 0.02, 0.82, 1.22);
+    if (--s.wdays <= 0) newWeather(s);
+    if (s.day >= s.candDay) refreshCands(s);
+    // oferty
+    s.offers.slice().forEach((o) => { if (s.day >= o.exp) { if (o.tender) resolveTender(s, o); else reject(s, o.id); } });
+    const maxOf = 4 + Math.ceil(s.upg.biuro / 2) + Math.floor(s.level / 2);
+    const crisis = s.crisis > s.day ? 0.45 : 1, fans = megaBuilt(s, 'stadion') ? 0.12 : 0;
+    if (s.offers.length < maxOf && rnd(s) < ((s.offers.length < 2 ? 0.8 : 0.3) + s.rep / 500 + Math.min(0.15, (population(s) - 2600) / 40000) + fans) * crisis) addOffer(s);
+    megaOffers(s);
+    // miasto: konkurencja i nowe dzielnice
+    rivalStart(s);
+    checkDistricts(s);
+    // terminy
+    s.projects.slice().forEach((p) => {
+      const l = Math.floor(s.day - p.deadline);
+      if (!p.own && l === 0) note(s, 'Termin minął: ' + TYPE[p.type].n + '. Od dziś rosną kary.', 'bad');
+      if (!p.own && l > 45 + p.stages.length && !TYPE[p.type].mega) cancel(s, p, true);
+    });
+    // podatek
+    if (dateOf(s.day).getUTCDate() === 1) {
+      const pr = s.month.inc - s.month.exp, tax = pr > 0 ? round(pr * 0.09, 10) : 0;
+      s.months.push({ d, inc: Math.round(s.month.inc), exp: Math.round(s.month.exp) }); if (s.months.length > 24) s.months.shift();
+      s.month = { inc: 0, exp: 0 };
+      const mn = dateOf(s.day - 1).toLocaleDateString('pl-PL', { month: 'long', timeZone: 'UTC' });
+      note(s, 'Podsumowanie: ' + mn + ' ' + (pr >= 0 ? 'na plusie ' : 'na minusie ') + money(Math.abs(pr)) + (tax ? ', podatek ' + money(tax) : '') + '.', pr >= 0 ? 'ok' : 'warn');
+      if (tax) pay(s, tax, 'other');
+    }
+    if (d >= s.nextEv && !s.event) { rollEvent(s); s.nextEv = d + Math.round(ri(s, 11, 20) / DIFF[s.diff].ev); }
+    // bankructwo
+    if (s.cash < debtFloor(s)) {
+      s.redDays++;
+      if (s.redDays === 1) note(s, 'Konto poniżej limitu! Masz 14 dni na wyjście z długów.', 'bad', { big: true });
+      if (s.redDays > 14) { s.over = true; emit('over', {}); }
+    } else s.redDays = 0;
+    if (s.plots.some((p) => p.own)) s.ownDone = true;
+    s.hist.push({ d, c: Math.round(s.cash) }); if (s.hist.length > 400) s.hist.shift();
+    dispatch(s);
+    autoBuy(s);
+    autoCrew(s); autoService(s);
+    checkGoals(s); checkBadges(s); checkScen(s);
+    emit('day', { d });
+  }
+  function earn2(s, v) { s.cash += v; s.month.inc += v; s.totals.inc += v; }
+
+  function tick(s, dt) {
+    if (s.over) return;
+    let left = dt;
+    while (left > 1e-9) {
+      const h = Math.min(left, 0.05), d0 = Math.floor(s.day);
+      left -= h;
+      s.day += h;
+      for (let i = s.orders.length - 1; i >= 0; i--) {
+        const o = s.orders[i];
+        if (o.at <= s.day) {
+          s.stock[o.k] += o.q;
+          s.orders.splice(i, 1); emit('deliv', { k: o.k });
+        }
+      }
+      MK.forEach((k) => { s.avg[k] = s.price[k] * (s.auto.mat ? 1.07 : 1); });
+      work(s, h);
+      if (Math.floor(s.day) > d0) daily(s);
+      if (s.over) return;
+    }
+  }
+  function quick(s) { checkGoals(s); checkBadges(s); checkScen(s); autoBuy(s); } // po decyzjach gracza, bez czekania na nowy dzień
+
+  root.Sim = {
+    create, tick, quick, drain, dispatch, money, dateOf, estimate, basePrice, activeStages, projProgress, remainWork, needMach,
+    maxProjects, maxWorkers, capacity, stockVol, creditLimit, debtFloor, demand, incoming, disc, deliv,
+    sign, reject, negotiate, negChance, bid, bidChance, plotPrice, ownValue, ownRent, buildOwn, sellOwn,
+    hire, fire, bonus, pin, refreshCands, order, sellMat, buyMach, sellMach, machValue, service, serviceCost, upgrade, borrow, repay, cancel,
+    eventView, resolveEvent, GOALS, EVENTS, addOffer, rollEvent, finish,
+    goalOf, migrate, locOf, landPrice, landValue, buyout, buyLand, sellLand, canBuild, rentTotal, landTax, freePlots, population,
+    openDistrict, checkDistricts, zone, zoneCost, rivalStart, isFree,
+    hood, perkList, sitePerks, previewPerks, CAT, CATN, SYN, SCEN, scenView, checkScen, allowed, distName, megaBuilt, addMegaPlots, renovate, renoCost, BADGES, checkBadges, firmValue, firmAssets, companyValue, ranking, buyFirm, activeFirms, progOf,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
