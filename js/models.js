@@ -9,7 +9,7 @@
   function rng(seed) { let s = (seed * 7919 + 13) | 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
   // ---------- materiały ----------
-  const U = { night: { value: 0 }, snow: { value: 0 } };
+  const U = { night: { value: 0 }, snow: { value: 0 }, time: { value: 0 } };
   const solid = new T3.MeshLambertMaterial({ vertexColors: true });
   solid.onBeforeCompile = (sh) => {
     sh.uniforms.uSnow = U.snow;
