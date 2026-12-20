@@ -542,6 +542,7 @@
     // cienie co drugą klatkę: różnicy nie widać, a karta graficzna oddycha
     sun.shadow.autoUpdate = false; S.odd = !S.odd; if (S.odd || S.walk) sun.shadow.needsUpdate = true;
     U.time.value += dt;
+    sky.position.set(cam.position.x, 0, cam.position.z); // kopuła nieba zawsze wokół kamery, inaczej daleko od centrum robi się czarna dziura
     draw();
     if (S.snap) { const cb = S.snap; S.snap = null; cb(canvas.toDataURL('image/png')); }
     // automatyczne obniżenie jakości na słabszym sprzęcie
