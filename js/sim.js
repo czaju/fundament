@@ -220,7 +220,7 @@
       client: T.tender ? pick(s, D.CLIENT_G) : T.lvl <= 2 && CAT[type] !== 'shop' ? pick(s, D.CLIENT_P) : pick(s, D.CLIENT_B),
       price: round(base * rr(s, 0.95, 1.1) * (0.96 + s.rep / 1000) * (1 + (hf - 1) * 0.5) * (1 + (cd - 1) * 0.5) * (1 + 0.05 * perk(s, 'renoma')), 500),
       days: Math.round((e.days + (demo ? 4 : 0)) * rr(s, 1.0, 1.35) * (T.mega ? 1.7 : 1) * cd),
-      exp: s.day + ri(s, 9, 16), neg: 0, tender: !!T.tender, bid: 0,
+      exp: s.day + ri(s, 9, 16), neg: 0, tender: !!T.tender, bid: 0, at: s.day,
     };
     if (!o.tender && !force && s.level >= 2 && rnd(s) < 0.12) {
       // pilne: lepiej płatne, krótszy termin i trzeba decydować szybko
@@ -1116,7 +1116,7 @@
     q = Math.max(0.1, Math.round(q * 10) / 10);
     const d = deliv(s), c = q * s.price[k] * disc(s, k, q) * (direct ? 1.07 : 1) + d.c;
     if (!direct) {
-      if (stockVol(s) + q * MAT[k].vol > capacity(s) + 0.01) return 'Magazyn tego nie pomieści.';
+      if (stockVol(s) + q * MAT[k].vol > capacity(s) + 0.01) { const f = Math.floor(Math.max(0, capacity(s) - stockVol(s)) / MAT[k].vol * 10) / 10; return 'Magazyn tego nie pomieści.' + (f >= 0.1 ? ' Zmieści się jeszcze ' + f + ' ' + MAT[k].u + '.' : ' Rozbuduj go w zakładce Firma.'); }
       if (s.cash < c) return 'Brakuje pieniędzy na zamówienie.';
     }
     pay(s, c, 'mat');
@@ -1124,10 +1124,14 @@
     emit('truck', { plot: direct ? s.projects.find((p) => p.id === direct).plot : -1 });
     return c;
   }
+  // sprzedaje tylko to, czego nie potrzebują prowadzone budowy, za 70% ceny
+  const surplus = (s, k) => Math.max(0, Math.floor((s.stock[k] - demand(s)[k]) * 10) / 10);
+  const sellValue = (s, k) => surplus(s, k) * s.price[k] * 0.7;
   function sellMat(s, k) {
-    const q = s.stock[k]; if (q <= 0) return;
-    const v = q * s.price[k] * 0.7; s.stock[k] = 0; earn(s, v);
-    note(s, 'Sprzedano zapas: ' + MAT[k].n.toLowerCase() + ' za ' + money(v) + '.', 'ok');
+    const q = surplus(s, k); if (q < 1) return 'Nie masz nadwyżki: wszystko pójdzie na budowy.';
+    const v = sellValue(s, k); s.stock[k] = Math.max(0, s.stock[k] - q); earn(s, v);
+    note(s, 'Sprzedano nadwyżkę: ' + MAT[k].n.toLowerCase() + ', ' + q + ' ' + MAT[k].u + ' za ' + money(v) + '.', 'ok');
+    return true;
   }
   // ile materiału brakuje na wszystkie prowadzone budowy
   function demand(s) {
@@ -1688,7 +1692,7 @@
     create, tick, quick, drain, dispatch, money, mld, dateOf, estimate, basePrice, activeStages, projProgress, remainWork, needMach,
     maxProjects, maxWorkers, capacity, stockVol, creditLimit, debtFloor, demand, incoming, disc, deliv,
     sign, reject, negotiate, negChance, bid, bidChance, plotPrice, ownValue, ownRent, buildOwn, sellOwn,
-    hire, fire, bonus, pin, refreshCands, order, sellMat, buyMach, sellMach, machValue, service, serviceCost, upgrade, borrow, repay, cancel,
+    hire, fire, bonus, pin, refreshCands, order, sellMat, surplus, sellValue, buyMach, sellMach, machValue, service, serviceCost, upgrade, borrow, repay, cancel,
     addXp, eventView, resolveEvent, GOALS, EVENTS, addOffer, rollEvent, finish,
     goalOf, migrate, locOf, landPrice, landValue, buyout, buyLand, sellLand, canBuild, rentTotal, landTax, freePlots, population,
     openDistrict, checkDistricts, zone, zoneCost, rivalStart, isFree,

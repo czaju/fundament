@@ -27,18 +27,31 @@
   let s = null, A = null;
 
   // podmienia tylko różnice, żeby nie gubić kliknięć, fokusu i przewinięcia
+  function patch(a, o, n) {
+    if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { a.replaceChild(n, o); return; }
+    if (o.nodeType === 3) { if (o.data !== n.data) o.data = n.data; return; }
+    // rozwinięcie <details> należy do gracza, więc go nie ruszamy
+    for (const t of [...o.attributes]) if (!n.hasAttribute(t.name) && t.name !== 'open') o.removeAttribute(t.name);
+    for (const t of [...n.attributes]) if (t.name !== 'open' && o.getAttribute(t.name) !== t.value) { o.setAttribute(t.name, t.value); if (t.name === 'value' && document.activeElement !== o) o.value = t.value; }
+    if (o.nodeName === 'SELECT' && document.activeElement === o) return;
+    morph(o, n);
+  }
+  const kOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-k') : null);
   function morph(a, b) {
     const x = [...a.childNodes], y = [...b.childNodes];
-    y.forEach((n, i) => {
-      const o = x[i]; if (!o) { a.appendChild(n); return; }
-      if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { a.replaceChild(n, o); return; }
-      if (o.nodeType === 3) { if (o.data !== n.data) o.data = n.data; return; }
-      // rozwinięcie <details> należy do gracza, więc go nie ruszamy
-      for (const t of [...o.attributes]) if (!n.hasAttribute(t.name) && t.name !== 'open') o.removeAttribute(t.name);
-      for (const t of [...n.attributes]) if (t.name !== 'open' && o.getAttribute(t.name) !== t.value) { o.setAttribute(t.name, t.value); if (t.name === 'value' && document.activeElement !== o) o.value = t.value; }
-      if (o.nodeName === 'SELECT' && document.activeElement === o) return;
-      morph(o, n);
-    });
+    // karty z kluczem (zlecenia, ludzie, materiały) trzymają swój element, więc znikające zlecenie nie podmienia treści pod kursorem
+    if (y.some((n) => kOf(n) !== null)) {
+      const m = new Map(); x.forEach((n) => { const k = kOf(n); if (k !== null) m.set(k, n); });
+      y.forEach((n, i) => {
+        const k = kOf(n), at = a.childNodes[i] || null;
+        if (k !== null && m.has(k)) { const o = m.get(k); m.delete(k); if (o !== at) a.insertBefore(o, at); patch(a, o, n); return; }
+        if (k === null && at && kOf(at) === null) { patch(a, at, n); return; }
+        a.insertBefore(n, at);
+      });
+      while (a.childNodes.length > y.length) a.removeChild(a.lastChild);
+      return;
+    }
+    y.forEach((n, i) => { const o = x[i]; if (!o) a.appendChild(n); else patch(a, o, n); });
     for (let i = y.length; i < x.length; i++) a.removeChild(x[i]);
   }
   const put = (el, html) => { if (el._h === html) return; el._h = html; const t = el.cloneNode(false); t.innerHTML = html; morph(el, t); };
@@ -53,7 +66,7 @@
       if (!s.offers.length) h += '<div class="card hint">Na razie cisza. Nowe zapytania przychodzą co kilka dni.</div>';
       s.offers.forEach((o) => {
         const T = TYPE[o.type], e = Sim.estimate(o.type), left = Math.max(0, Math.ceil(o.exp - s.day)), pr = o.price - e.total;
-        h += `<div class="card"><div class="row"><h3 class="gr">${T.n}</h3>${o.tender ? '<span class="tag k">Przetarg</span>' : ''}${o.rush ? '<span class="tag">Pilne</span>' : ''}${o.fan ? '<span class="tag g">Stały klient</span>' : ''}${o.hood >= 5 ? `<span class="tag g">Dobra okolica +${o.hood}%</span>` : ''}${o.demo ? '<span class="tag y">Z rozbiórką</span>' : ''}</div><p class="mut">${o.client}, działka ${o.plot + 1}. ${o.tender ? 'Rozstrzygnięcie' : 'Czeka'} ${left ? (o.tender ? 'za ' : 'jeszcze ') + dni(left) : 'dzisiaj'}.</p>`;
+        h += `<div class="card" data-k="o${o.id}"><div class="row"><h3 class="gr">${T.n}</h3>${o.tender ? '<span class="tag k">Przetarg</span>' : ''}${o.rush ? '<span class="tag">Pilne</span>' : ''}${o.fan ? '<span class="tag g">Stały klient</span>' : ''}${o.hood >= 5 ? `<span class="tag g">Dobra okolica +${o.hood}%</span>` : ''}${o.demo ? '<span class="tag y">Z rozbiórką</span>' : ''}${s.day - (o.at || -9) < 1.5 ? '<span class="tag nw">Nowe</span>' : ''}</div><p class="mut">${o.client}, działka ${o.plot + 1}. ${o.tender ? 'Rozstrzygnięcie' : 'Czeka'} ${left ? (o.tender ? 'za ' : 'jeszcze ') + dni(left) : 'dzisiaj'}.</p>`;
         if (o.tender) {
           const b = UI.bids[o.id] || o.bid || Math.round(o.base * 0.98 / 500) * 500, c = Sim.bidChance(s, o, b);
           h += `<dl><dt>Szacowany koszt</dt><dd>${zl(e.total)}</dd><dt>Budżet zamawiającego</dt><dd>${zl(o.base)}</dd><dt>Termin</dt><dd>${dni(o.days)}</dd></dl>
@@ -74,7 +87,7 @@
       if (!s.projects.length) return `<div class="card hint">Nie masz żadnej budowy.<div class="bt">${btn('tab', 'zlecenia', 'Przejrzyj zlecenia', 'go')}</div></div>`;
       return s.projects.map((p) => {
         const l = Math.ceil(p.deadline - s.day), n = s.workers.filter((w) => w.site === p.id).length;
-        return `<button class="card" style="text-align:left" data-act="plot" data-v="${p.plot}"><span class="row"><h3 class="gr">${TYPE[p.type].n}</h3>${p.block ? `<span class="tag">${p.block}</span>` : ''}</span><span class="st">${p.stages.map((x) => bar(x.done, x.done >= 1 ? '' : 'y')).join('')}</span><span class="row mut"><span class="gr">${n} os. na placu</span><span class="${l < 0 && !p.own ? 'bad' : ''}">${p.own ? 'inwestycja własna' : l >= 0 ? 'do terminu ' + dni(l) : 'po terminie ' + dni(-l)}</span></span></button>`;
+        return `<button class="card" style="text-align:left" data-k="p${p.id}" data-act="plot" data-v="${p.plot}"><span class="row"><h3 class="gr">${TYPE[p.type].n}</h3>${p.block ? `<span class="tag">${p.block}</span>` : ''}</span><span class="st">${p.stages.map((x) => bar(x.done, x.done >= 1 ? '' : 'y')).join('')}</span><span class="row mut"><span class="gr">${n} os. na placu</span><span class="${l < 0 && !p.own ? 'bad' : ''}">${p.own ? 'inwestycja własna' : l >= 0 ? 'do terminu ' + dni(l) : 'po terminie ' + dni(-l)}</span></span></button>`;
       }).join('');
     },
     site(p) {
@@ -178,14 +191,14 @@
       if (UI.sub === 'rynek') {
         const cnt = {}; s.workers.forEach((w) => { cnt[w.trade] = (cnt[w.trade] || 0) + 1; });
         h += `<p class="mut">Nowi kandydaci za ${dni(Math.max(1, Math.ceil(s.candDay - s.day)))}.</p>`;
-        return h + (s.cands.map((w) => `<div class="card wk">${hat(w.trade)}<div><b>${esc(w.n)}</b><div class="mut">${TRADE[w.trade].n}, masz ${cnt[w.trade] || 0}</div></div>${btn('hire', w.id, 'Zatrudnij', 'sm go', s.workers.length >= Sim.maxWorkers(s))}<div class="ft mut">${sk(w)} <span>${zl(w.wage)} dziennie</span></div></div>`).join('') || '<div class="card hint">Wszyscy chętni już zatrudnieni.</div>');
+        return h + (s.cands.map((w) => `<div class="card wk" data-k="c${w.id}">${hat(w.trade)}<div><b>${esc(w.n)}</b><div class="mut">${TRADE[w.trade].n}, masz ${cnt[w.trade] || 0}</div></div>${btn('hire', w.id, 'Zatrudnij', 'sm go', s.workers.length >= Sim.maxWorkers(s))}<div class="ft mut">${sk(w)} <span>${zl(w.wage)} dziennie</span></div></div>`).join('') || '<div class="card hint">Wszyscy chętni już zatrudnieni.</div>');
       }
       const wages = s.workers.reduce((a, w) => a + w.wage, 0), mor = s.workers.reduce((a, w) => a + w.morale, 0) / (s.workers.length || 1);
       h += `<div class="card"><dl style="margin:0"><dt>Płace dziennie</dt><dd>${zl(wages * (s.overtime ? 1.45 : 1))}</dd><dt>Średnie morale</dt><dd class="${mor < 40 ? 'bad' : ''}">${num(mor)}/100</dd></dl><div class="bt">${btn('bonus', 0, 'Wypłać premię (' + zl(s.workers.length * 350) + ')', 'sm', s.bonusDay > s.day)}</div></div>
       <button class="tg" data-act="hirebot" aria-pressed="${!!s.auto.hire}"><span><b>Kierownik kadr</b><small>Sam zatrudnia fachowców i brygadzistów, których brakuje na budowach</small></span></button>
       <button class="tg" data-act="over" aria-pressed="${s.overtime}"><span><b>Nadgodziny</b><small>Tempo +28%, płace +45%, morale i bezpieczeństwo spadają</small></span></button>`;
       const opt = s.projects.map((p) => [p.id, TYPE[p.type].n + ' (dz. ' + (p.plot + 1) + ')']);
-      return h + s.workers.slice().sort((a, b) => Object.keys(TRADE).indexOf(a.trade) - Object.keys(TRADE).indexOf(b.trade) || b.skill - a.skill).map((w) => `<div class="card wk">${hat(w.trade)}<div><b>${esc(w.n)}</b><div class="mut">${TRADE[w.trade].n}, ${zl(w.wage)}/dzień</div></div>${btn('fire', w.id, 'Zwolnij', 'sm')}<div class="ft">${sk(w)}<span class="mut ${w.morale < 35 ? 'bad' : ''}">morale ${num(w.morale)}</span>${w.sick ? `<span class="tag">Zwolnienie ${dni(Math.ceil(w.sick))}</span>` : ''}<select id="w${w.id}" data-pin="${w.id}" aria-label="Przydział: ${esc(w.n)}"><option value="auto"${w.pin ? '' : ' selected'}>Automatycznie${!w.pin && w.site ? ': ' + (opt.find((o) => o[0] === w.site) || ['', '?'])[1] : !w.pin ? ': wolny' : ''}</option>${opt.map((o) => `<option value="${o[0]}"${w.pin && w.site === o[0] ? ' selected' : ''}>Tylko ${o[1]}</option>`).join('')}</select></div></div>`).join('');
+      return h + s.workers.slice().sort((a, b) => Object.keys(TRADE).indexOf(a.trade) - Object.keys(TRADE).indexOf(b.trade) || b.skill - a.skill).map((w) => `<div class="card wk" data-k="w${w.id}">${hat(w.trade)}<div><b>${esc(w.n)}</b><div class="mut">${TRADE[w.trade].n}, ${zl(w.wage)}/dzień</div></div>${btn('fire', w.id, 'Zwolnij', 'sm')}<div class="ft">${sk(w)}<span class="mut ${w.morale < 35 ? 'bad' : ''}">morale ${num(w.morale)}</span>${w.sick ? `<span class="tag">Zwolnienie ${dni(Math.ceil(w.sick))}</span>` : ''}<select id="w${w.id}" data-pin="${w.id}" aria-label="Przydział: ${esc(w.n)}"><option value="auto"${w.pin ? '' : ' selected'}>Automatycznie${!w.pin && w.site ? ': ' + (opt.find((o) => o[0] === w.site) || ['', '?'])[1] : !w.pin ? ': wolny' : ''}</option>${opt.map((o) => `<option value="${o[0]}"${w.pin && w.site === o[0] ? ' selected' : ''}>Tylko ${o[1]}</option>`).join('')}</select></div></div>`).join('');
     },
     bryg() {
       const hatF = '<svg class="hat" viewBox="0 0 30 22"><path d="M4 16a11 11 0 0 1 22 0z" fill="#fff" stroke="#17181a" stroke-width="1.5"/><path d="M1.5 16h27v3h-27z" fill="#fff" stroke="#17181a" stroke-width="1.5"/><path d="M13 5h4v11h-4z" fill="#2c6fb0"/></svg>';
@@ -201,13 +214,15 @@
     materialy() {
       const d = Sim.demand(s), cap = Sim.capacity(s), vol = Sim.stockVol(s), dl = Sim.deliv(s);
       let h = `<button class="tg" data-act="automat" aria-pressed="${s.auto.mat}"><span><b>Zaopatrzeniowiec</b><small>Sam zamawia brakujące materiały prosto na budowę, 7% drożej</small></span></button>
-      <div class="card"><div class="row"><b class="gr">Magazyn</b><span class="mut">${num(vol)} z ${num(cap)} miejsc</span></div><div style="margin:6px 0">${bar(vol / cap, vol > cap * 0.9 ? 'r' : 'y')}</div><p class="mut">Kupuj na zapas, gdy ceny spadają. Duże zamówienia są do 6% tańsze, dostawa kosztuje ${zl(dl.c)}.</p></div>`;
+      <div class="card"><div class="row"><b class="gr">Magazyn</b><span class="mut">${num(vol)} z ${num(cap)} miejsc</span></div><div style="margin:6px 0">${bar(vol / cap, vol > cap * 0.9 ? 'r' : 'y')}</div><p class="mut">Kupuj na zapas, gdy ceny spadają. Duże zamówienia są do 6% tańsze, dostawa kosztuje ${zl(dl.c)}. Ilość możesz też wpisać ręcznie. Nadwyżkę sprzedasz za 70% ceny.</p>${(() => { const l = s.upg.magazyn, c = UPG.magazyn.cost[l]; if (c === undefined) return '<p class="ok" style="margin-top:6px"><b>Magazyn rozbudowany do końca.</b></p>'; const rq = Math.min(LEVELS.length - 1, l + 1), lk = s.level < rq; return `<div class="bt">${btn('upg', 'magazyn', lk ? 'Większy magazyn od poziomu firmy ' + rq : 'Podwój magazyn za ' + big(c), lk ? 'sm' : 'sm go', lk || s.cash < c)}</div>`; })()}</div>`;
       for (const k in MAT) {
         const m = MAT[k], df = s.price[k] / m.p - 1, inc = Sim.incoming(s, k), miss = Math.max(0, d[k] - s.stock[k] - inc), room = Math.max(0, (cap - vol) / m.vol), ph = s.ph[k], mn = Math.min(...ph, m.p * 0.85), mx = Math.max(...ph, m.p * 1.15);
-        const st = k === 'stal' ? [2, 10] : k === 'inst' || k === 'wyk' ? [5, 25] : [10, 50];
-        h += `<div class="card"><div class="row"><h3 class="gr">${m.n}</h3><svg class="spark" viewBox="0 0 92 30" aria-hidden="true"><path d="M0 ${30 - (m.p - mn) / (mx - mn) * 30}H92" stroke="#c9c6bd" stroke-dasharray="3 3"/><polyline fill="none" stroke="#17181a" stroke-width="2" points="${ph.map((v, i) => (ph.length > 1 ? i / (ph.length - 1) * 92 : 0).toFixed(1) + ',' + (30 - (v - mn) / (mx - mn) * 30).toFixed(1)).join(' ')}"/></svg></div>
+        const st = k === 'stal' ? [2, 10] : k === 'inst' || k === 'wyk' ? [5, 25] : [10, 50], sur = Math.max(0, s.stock[k] - d[k]), fit = Math.floor(room * 10) / 10;
+        h += `<div class="card" data-k="m${k}"><div class="row"><h3 class="gr">${m.n}</h3><svg class="spark" viewBox="0 0 92 30" aria-hidden="true"><path d="M0 ${30 - (m.p - mn) / (mx - mn) * 30}H92" stroke="#c9c6bd" stroke-dasharray="3 3"/><polyline fill="none" stroke="#17181a" stroke-width="2" points="${ph.map((v, i) => (ph.length > 1 ? i / (ph.length - 1) * 92 : 0).toFixed(1) + ',' + (30 - (v - mn) / (mx - mn) * 30).toFixed(1)).join(' ')}"/></svg></div>
         <dl><dt>Cena za ${m.u}</dt><dd>${zl(s.price[k])} <span class="${df > 0.03 ? 'bad' : df < -0.03 ? 'ok' : ''}">(${df >= 0 ? '+' : ''}${num(df * 100)}%)</span></dd><dt>W magazynie${inc > 0.05 ? ' i w drodze' : ''}</dt><dd>${num(s.stock[k], 1)}${inc > 0.05 ? ' + ' + num(inc, 1) : ''} ${m.u}</dd><dt>Potrzeba na budowy</dt><dd>${num(d[k], 1)} ${m.u}</dd></dl>
-        <div class="q">${st.map((q) => btn('buy', k + ':' + q, `Kup ${q}`, 'sm', q > room + 0.01)).join('')}${miss > 0.1 ? btn('buy', k + ':' + Math.min(miss, room).toFixed(1), 'Kup brakujące', 'sm go', room < 0.5) : ''}${s.stock[k] > 1 && d[k] < 0.1 ? btn('sellmat', k, 'Sprzedaj zapas', 'sm') : ''}</div></div>`;
+        <div class="q3">${st.map((q) => btn('buy', k + ':' + q, `Kup ${q}`, 'sm', q > room + 0.01)).join('')}${btn('buy', k + ':' + Math.min(miss, room).toFixed(1), miss <= 0.1 ? 'Nic nie brakuje' : room < 0.5 ? 'Brak miejsca' : 'Brakujące ' + num(Math.min(miss, room), 1), 'sm' + (miss > 0.1 ? ' go' : ''), miss <= 0.1 || room < 0.5)}</div>
+        <div class="qi"><input type="number" id="q-${k}" data-qin="${k}" min="0" step="any" inputmode="decimal" placeholder="Ilość (${m.u})" aria-label="Ile kupić: ${m.n}">${btn('buyq', k, 'Kup', 'sm go', fit < 0.1)}${btn('buy', k + ':' + fit, 'Do pełna', 'sm', fit < 0.1, ` title="Zmieści się jeszcze ${num(fit, 1)} ${m.u}"`)}</div>
+        <div class="sl"><span class="mut">${sur >= 1 ? 'Nadwyżka ponad potrzeby budów: ' + num(sur, 1) + ' ' + m.u : 'Brak nadwyżki do sprzedania'}</span>${btn('sellmat', k, 'Sprzedaj nadwyżkę', 'sm', sur < 1)}</div></div>`;
       }
       return h;
     },
@@ -272,13 +287,27 @@
     if (s.level >= 3 && s.cash > 1e6) { const im = Sim.improveAllCost(s); if (im && s.cash > im * 1.5) t.push(['Stać Cię na ulepszenie wszystkich budynków. Czynsze wzrosną.', 'tab', 'miasto']); }
     return t.slice(0, 2);
   }
+  // panel boczny: karta pod kursorem (albo pierwsza widoczna) zostaje w tym samym miejscu ekranu,
+  // nawet gdy nad nią zniknie zlecenie albo zmieni się wysokość innej karty
+  let ptr = null;
+  $('p-body').addEventListener('pointermove', (e) => { ptr = [e.clientX, e.clientY]; });
+  $('p-body').addEventListener('pointerleave', () => { ptr = null; });
+  function body(html) {
+    const pb = $('p-body'); if (pb._h === html) return;
+    const anc = [], top = pb.getBoundingClientRect().top;
+    if (ptr) { const e = document.elementFromPoint(ptr[0], ptr[1]), c = e && e.closest && e.closest('#p-body > [data-k]'); if (c) anc.push(c); }
+    for (const c of pb.children) { if (anc.length > 3) break; if (c.dataset.k && c.getBoundingClientRect().bottom > top + 2) anc.push(c); }
+    const y0 = anc.map((c) => c.getBoundingClientRect().top);
+    put(pb, html);
+    for (let i = 0; i < anc.length; i++) if (anc[i].isConnected && anc[i].parentNode === pb) { const d = anc[i].getBoundingClientRect().top - y0[i]; if (Math.abs(d) > 0.5) pb.scrollTop += d; break; }
+  }
   function refresh() {
     if (!s) return;
     put($('dock'), Object.keys(TABS).map((k) => { const n = k === 'zlecenia' ? s.offers.length : k === 'budowy' ? s.projects.filter((p) => p.block && p.block !== 'Wstrzymana').length : k === 'sprzet' ? s.mach.filter((m) => m.cond < 45).length : 0; return `<button data-act="tab" data-v="${k}" aria-pressed="${UI.tab === k}" aria-label="${TABS[k]}"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${I[k]}"/></svg>${TABS[k]}<em>${n || ''}</em></button>`; }).join(''));
     const sv = Sim.scenView(s), sa = sv && !sv.sc.end, g = sa ? null : Sim.goalOf(s), tp = tips(), cv = Sim.chalView(s), bv = Sim.betView(s); $('goal').hidden = !sa && !g && !tp.length && !cv && !bv;
     put($('goal'), (sa ? `<h3>${sv.S.n}</h3><p>${sv.S.goal}.</p><div style="margin:7px 0 4px">${bar(sv.p, 'y')}</div><small style="color:var(--k2)">${num(sv.p * 100)}%, zostało ${dni(sv.left)}</small>` : g ? `<h3>${g.t}</h3><p>${g.h}</p><small>Nagroda ${zl(g.r)}</small>` : '') + (cv ? `<div class="sec"><b>Wyzwania, ${dni(cv.left)} do końca</b>${chal(cv)}</div>` : '') + (bv ? `<div class="sec">${duel(bv)}</div>` : '') + (tp.length ? `<div class="tips"><b>Co teraz?</b>${tp.map(([t, a, v]) => `<button data-act="${a}" data-v="${v}">${esc(t)}</button>`).join('')}</div>` : ''));
     const open = UI.tab || UI.plot !== null; $('panel').hidden = !open; document.body.classList.toggle('open', !!open);
-    if (open) { const t = UI.tab ? TABS[UI.tab] : s.plots[UI.plot].st === 'site' ? TYPE[s.projects.find((p) => p.plot === UI.plot).type].n : 'Działka ' + (UI.plot + 1); put($('p-title'), t); put($('p-body'), UI.tab ? P[UI.tab]() : P.plot(UI.plot)); }
+    if (open) { const t = UI.tab ? TABS[UI.tab] : s.plots[UI.plot].st === 'site' ? TYPE[s.projects.find((p) => p.plot === UI.plot).type].n : 'Działka ' + (UI.plot + 1); put($('p-title'), t); body(UI.tab ? P[UI.tab]() : P.plot(UI.plot)); }
     const sm = innerWidth <= 820; Scene3D.S.inset = open && !sm ? $('panel').offsetWidth : 0; Scene3D.S.insetB = open && sm ? $('panel').offsetHeight : 0; Scene3D.S.selected = UI.plot;
   }
   const txt = (el, v) => { if (el.textContent !== v) el.textContent = v; };
@@ -303,7 +332,9 @@
     const bt = Sim.betView(s); if (bt && !seen[bt.r.plot]) add(bt.r.plot, 'rv', `Zakład: ${bt.B.n}${bar(bt.he, 'r')}`, 3);
     if (UI.showFree || UI.tab === 'miasto') {
       const k = Math.floor(s.day * 2) + ':' + s.plots.length; if (UI._lk !== k) { UI._lk = k; UI._lp = {}; Sim.freePlots(s).forEach((p) => { UI._lp[p.id] = Sim.landPrice(s, p); }); }
-      for (const id in UI._lp) if (!seen[id] && Sim.isFree(s.plots[id])) add(+id, 'fr', 'Działka ' + (+id + 1) + '<br>' + big(UI._lp[id]), 1.2);
+      // przy kilkuset wolnych działkach etykiety zjadały klatkę: pokazujemy 40 najbliższych środka widoku, kolejność liczona 4 razy na sekundę
+      const now = performance.now(); if (!UI._ln || now - UI._lt > 250) { UI._lt = now; const C = Scene3D.ctl, PL = Scene3D.PLOT; UI._ln = Object.keys(UI._lp).map(Number).filter((id) => Sim.isFree(s.plots[id])).sort((a, b) => Math.hypot(PL[a].x - C.x, PL[a].z - C.z) - Math.hypot(PL[b].x - C.x, PL[b].z - C.z)).slice(0, 40); }
+      UI._ln.forEach((id) => { if (!seen[id] && UI._lp[id] !== undefined && Sim.isFree(s.plots[id])) add(id, 'fr', 'Działka ' + (id + 1) + '<br>' + big(UI._lp[id]), 1.2); });
     }
     if (UI.tab === 'miasto') DIST.forEach((D, d) => { if (d >= s.distOpen + 1) return; const c = Scene3D.distCenter(d); add('d' + d, 'dz' + (d === s.distOpen ? ' nx' : ''), d === s.distOpen ? 'Wkrótce: ' + D.n : D.n, 26, c, 'district'); });
     for (const i in lab) if (!seen[i]) { lab[i].remove(); delete lab[i]; }
@@ -343,9 +374,22 @@
     return p ? { plot: p.id } : { x: Math.max(-S.bx, Math.min(S.bx, wx)), z: Math.max(-S.bz, Math.min(S.bz, wz)) };
   }
 
+  // dymki: powtórka tej samej wiadomości podbija licznik, a przy zalewie (szybkie tempo) nadmiar idzie tylko do dziennika
+  let tTimes = [];
+  const fade = (d, ms) => { clearTimeout(d._t); d._t = setTimeout(() => { d.classList.add('out'); d._t = setTimeout(() => d.remove(), 320); }, ms); };
   function toast(m, k) {
-    const t = $('toasts'), d = document.createElement('div'); d.className = k || ''; d.textContent = m; t.appendChild(d); while (t.children.length > 4) t.firstChild.remove();
-    setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 320); }, k === 'bad' || k === 'gold' ? 6500 : 4200);
+    const t = $('toasts'), now = performance.now(), ms = k === 'bad' || k === 'gold' ? 6500 : 4200;
+    const same = [...t.children].find((x) => x._m === m && !x.classList.contains('out'));
+    if (same) { same._n = (same._n || 1) + 1; same.textContent = m + ' (×' + same._n + ')'; fade(same, ms); return; }
+    tTimes = tTimes.filter((x) => now - x < 2500);
+    if (tTimes.length >= 4 && k !== 'gold') {
+      let mo = t.querySelector('.more'); if (!mo || mo.classList.contains('out')) { mo = document.createElement('div'); mo.className = 'more'; mo._n = 0; t.appendChild(mo); }
+      mo._n++; mo.textContent = '+' + mo._n + ' ' + (mo._n === 1 ? 'wiadomość' : 'wiadomości') + ' w Dzienniku (zakładka Finanse)'; fade(mo, 4200); return;
+    }
+    tTimes.push(now);
+    const d = document.createElement('div'); d.className = k || ''; d._m = m; d.textContent = m; const mo = t.querySelector('.more'); t.insertBefore(d, mo || null);
+    while (t.children.length > 5) t.firstChild.remove();
+    fade(d, ms);
   }
 
   // ---------- okna ----------

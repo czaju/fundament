@@ -159,7 +159,7 @@
   const UPG = {
     biuro:    { n: 'Biuro',             cost: [55000, 170000, 420000, 950000, 2100000, 4000000, 7000000, 12000000], d: 'Każdy poziom: +1 budowa naraz i więcej zleceń', },
     socjal:   { n: 'Zaplecze socjalne', cost: [35000, 110000, 300000, 700000, 1500000, 3000000, 6000000, 10000000], d: 'Każdy poziom: +8 miejsc dla pracowników i lepsze morale' },
-    magazyn:  { n: 'Magazyn',           cost: [30000, 90000, 240000, 600000, 1300000, 2800000, 5000000], d: 'Każdy poziom podwaja pojemność magazynu' },
+    magazyn:  { n: 'Magazyn',           cost: [30000, 90000, 240000, 600000, 1300000, 2800000, 5000000, 9000000, 16000000, 28000000, 45000000, 70000000], d: 'Każdy poziom podwaja pojemność magazynu' },
     warsztat: { n: 'Warsztat',          cost: [40000, 130000, 340000, 800000, 1800000], d: 'Wolniejsze zużycie sprzętu i tańszy serwis' },
     bhp:      { n: 'Program BHP',       cost: [20000, 70000, 190000, 450000, 1000000], d: 'Mniej wypadków i spokojne kontrole' },
     szkol:    { n: 'Szkolenia',         cost: [30000, 100000, 280000, 700000, 1600000], d: 'Pracownicy szybciej zdobywają umiejętności' },

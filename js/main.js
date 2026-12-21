@@ -77,7 +77,10 @@
     neg(v) { const [i, q] = v.split(':'); const r = Sim.negotiate(s, +i, q / 100); if (say(r)) (r ? Sfx.ok : Sfx.err)(); }, bid(v) { const o = s.offers.find((x) => x.id === +v); if (o) say(Sim.bid(s, o.id, UI.bids[o.id] || Math.round(o.base * 0.98 / 500) * 500)); },
     hire(v) { if (say(Sim.hire(s, +v))) Sfx.ok(); }, bonus() { if (say(Sim.bonus(s))) Sfx.ok(); }, over() { s.overtime = !s.overtime; }, automat() { s.auto.mat = !s.auto.mat; },
     fire(v) { const w = s.workers.find((x) => x.id === +v); if (w) UI.dialog({ t: 'Zwolnić?', esc: 0, h: `<p>${UI.esc(w.n)} dostanie odprawę ${UI.zl(w.wage * 5)}, a morale reszty lekko spadnie.</p>`, o: [['Zostaje w firmie', null, 'go'], ['Zwolnij', () => { Sim.fire(s, w.id); }, 'red']] }); },
-    buy(v) { const [k, q] = v.split(':'); if (say(Sim.order(s, k, +q))) UI.toast('Zamówiono. Ciężarówka już jedzie.', 'ok'); }, sellmat(v) { Sim.sellMat(s, v); },
+    buy(v) { const [k, q] = v.split(':'); if (say(Sim.order(s, k, +q))) UI.toast('Zamówiono ' + (+q).toLocaleString('pl-PL') + ' ' + window.FD.MAT[k].u + '. Ciężarówka już jedzie.', 'ok'); },
+    buyq(k) { const i = $('q-' + k), q = parseFloat(String(i && i.value).replace(',', '.')); if (!(q > 0)) { say('Wpisz, ile ' + window.FD.MAT[k].u + ' kupić.'); if (i) i.focus(); return; } if (say(Sim.order(s, k, q))) { UI.toast('Zamówiono ' + q.toLocaleString('pl-PL') + ' ' + window.FD.MAT[k].u + '. Ciężarówka już jedzie.', 'ok'); i.value = ''; i.blur(); } },
+    // sprzedaż zawsze z potwierdzeniem, żeby szybkie klikanie przy zakupach jej nie uruchomiło
+    sellmat(k) { const M = window.FD.MAT[k], q = Sim.surplus(s, k); if (q < 1) return; UI.dialog({ t: 'Sprzedać nadwyżkę?', esc: 0, h: `<p>${M.n}: ${q.toLocaleString('pl-PL')} ${M.u} ponad to, czego potrzebują Twoje budowy.</p><p>Hurtownia odkupi za 70% dzisiejszej ceny, czyli <b>${UI.zl(Sim.sellValue(s, k))}</b>.</p>`, o: [['Zostaw w magazynie', null, 'go'], ['Sprzedaj', () => { const r = Sim.sellMat(s, k); return r === true ? '' : r; }]] }); },
     need(v) { const p = s.projects.find((x) => x.id === +v); Sim.activeStages(p).forEach((i) => { const st = p.stages[i]; for (const k in st.mat) { const m = st.mat[k] * (1 - st.done) - s.stock[k] - Sim.incoming(s, k); if (m > 0.1) say(Sim.order(s, k, Math.min(m, Math.max(0, Sim.capacity(s) - Sim.stockVol(s)) / window.FD.MAT[k].vol) || m)); } }); },
     buym(v) { if (say(Sim.buyMach(s, v))) Sfx.ok(); }, sellm(v) { Sim.sellMach(s, +v); }, service(v) { if (say(Sim.service(s, +v))) Sfx.ok(); }, upg(v) { if (say(Sim.upgrade(s, v))) { Sfx.ok(); S3.focus('base'); } },
     loan(v) { say(Sim.borrow(s, +v)); }, repay(v) { say(Sim.repay(s, +v)); },
@@ -123,10 +126,11 @@
   };
 
   // ---------- zdarzenia z symulacji ----------
+  let sndT = 0;
   function events() {
     let cash = 0; const trucks = {};
     Sim.drain().forEach((e) => {
-      if (e.t === 'note') { UI.toast(e.m, e.k); if (e.k === 'bad') Sfx.err(); if (e.k === 'gold') Sfx.bell(); }
+      if (e.t === 'note') { UI.toast(e.m, e.k); const n = performance.now(); if ((e.k === 'bad' || e.k === 'gold') && n - sndT > 400) { sndT = n; (e.k === 'bad' ? Sfx.err : Sfx.bell)(); } }
       if (e.t === 'cash') cash += e.v;
       if (e.t === 'truck') trucks[e.plot] = 1;
       if (e.t === 'done') {
@@ -167,7 +171,12 @@
     }
     S3.render(s, dt, sp); if (playing) { UI.labels(); UI.mini(); }
   }
-  function loop(t) { const dt = Math.min(0.1, (t - last) / 1000 || 0.016); last = t; step(dt); requestAnimationFrame(loop); }
+  // błąd w jednej klatce nie może zatrzymać całej gry: następna klatka i tak się wykona
+  let errN = 0;
+  function loop(t) {
+    requestAnimationFrame(loop); const dt = Math.min(0.1, (t - last) / 1000 || 0.016); last = t;
+    try { step(dt); } catch (e) { errN++; console.error(e); if (errN === 1) { try { save(); UI.toast('Coś poszło nie tak, ale gra działa dalej. Postęp zapisany.', 'bad'); } catch (x) { /* brak */ } } }
+  }
 
   // ---------- wejście ----------
   document.addEventListener('click', (e) => {
@@ -177,6 +186,7 @@
   document.addEventListener('input', (e) => { const t = e.target; if (t.dataset.bid) { UI.bids[t.dataset.bid] = +t.value; UI.refresh(); } });
   document.addEventListener('change', (e) => { const t = e.target; if (t.dataset.fore) { Sim.pinFore(s, +t.dataset.fore, t.value); t.blur(); UI.refresh(); } if (t.dataset.pin) { Sim.pin(s, +t.dataset.pin, t.value); t.blur(); UI.refresh(); } if (t.id === 'owntype') { UI.ownType = t.value; t.blur(); UI.refresh(); } });
   addEventListener('keydown', (e) => {
+    const qi = e.target && e.target.dataset && e.target.dataset.qin; if (qi && e.key === 'Enter' && playing) { e.preventDefault(); A.buyq(qi); if (!s.over) Sim.quick(s); events(); UI.refresh(); UI.top(); return; }
     if (!playing || UI.busy || /INPUT|SELECT/.test((document.activeElement || {}).tagName || '') || e.ctrlKey || e.metaKey) return;
     if (e.code === 'Space') { e.preventDefault(); UI.speed = UI.speed ? 0 : 1; } if (e.key >= '1' && e.key <= '4') UI.speed = [1, 2, 4, 8][e.key - 1]; if (e.code === 'Escape') { if (S3.S.walk) A.walkoff(); else if (document.body.classList.contains('photo')) A.photooff(); else A.close(); UI.refresh(); } if (e.code === 'KeyM' && !S3.S.walk) { A.tab('miasto'); UI.refresh(); } if (e.code === 'KeyN') { UI.miniOn = !UI.miniOn; try { localStorage.setItem('fundament-mapa', UI.miniOn ? '1' : '0'); } catch (x) { /* brak */ } } if (e.code === 'KeyP') { if (document.body.classList.contains('photo')) A.photooff(); else A.photo(); UI.refresh(); }
   });
@@ -219,6 +229,8 @@
 
   function boot(hot) {
     try { S3.init($('c')); } catch (err) { $('loading').textContent = 'Ta przeglądarka nie uruchomiła grafiki 3D (WebGL). Włącz akcelerację sprzętową albo spróbuj w innej.'; throw err; }
+    // karta graficzna zgubiła obraz (sterownik, za mało pamięci): zapis i odświeżenie strony zamiast czarnego ekranu
+    $('c').addEventListener('webglcontextlost', (e) => { e.preventDefault(); const ok = playing && save(); UI.dialog({ t: 'Grafika się zawiesiła', h: `<p>Karta graficzna przestała rysować miasto. ${ok ? 'Gra jest zapisana' : 'Twój ostatni zapis jest bezpieczny'}, wystarczy odświeżyć stronę.</p><p class="mut">Jeśli to się powtarza, wyłącz w menu efekty obrazu.</p>`, o: [['Odśwież', () => { location.reload(); }, 'go']] }); });
     S3.S.onPick = (i) => { if (i === null) return; Sfx.click(); if (i === 'base') { UI.tab = 'firma'; UI.plot = null; S3.focus('base'); } else A.plot(i); UI.refresh(); };
     toTitle();
     if (hot && hot.game && hot.game.v === 1) play(Sim.migrate(hot.game));
