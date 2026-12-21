@@ -6,7 +6,8 @@
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (v, d) => v.toLocaleString('pl-PL', { maximumFractionDigits: d || 0 });
   const dni = (n) => n + (n === 1 ? ' dzień' : ' dni');
-  const big = (v) => (Math.abs(v) >= 1e6 ? num(v / 1e6, 2) + ' mln zł' : zl(v));
+  // od 999,995 mln, bo ta kwota zaokrągla się już do 1000 mln
+  const big = (v) => (Math.abs(v) >= 999.995e6 ? Sim.mld(v) : Math.abs(v) >= 1e6 ? num(v / 1e6, 2) + ' mln zł' : zl(v));
   const btn = (a, v, t, c, dis, x) => `<button class="b ${c || ''}" data-act="${a}" data-v="${v}"${dis ? ' disabled' : ''}${x || ''}>${t}</button>`;
   const bar = (p, c) => `<div class="bar"><u class="${c || ''}" style="width:${Math.max(0, Math.min(100, p * 100)).toFixed(1)}%"></u></div>`;
   const hat = (t) => `<svg class="hat" viewBox="0 0 30 22"><path d="M4 16a11 11 0 0 1 22 0z" fill="${TRADE[t].c}" stroke="#17181a" stroke-width="1.5"/><path d="M1.5 16h27v3h-27z" fill="${TRADE[t].c}" stroke="#17181a" stroke-width="1.5"/><path d="M13 5h4v8h-4z" fill="#17181a" opacity=".25"/></svg>`;
@@ -251,7 +252,7 @@
   const txt = (el, v) => { if (el.textContent !== v) el.textContent = v; };
   function top() {
     txt($('t-name'), s.name); txt($('t-rank'), 'Poziom ' + s.level + ', ' + LVNAME[s.level].toLowerCase()); const nx = LEVELS[s.level + 1]; $('t-xp').style.width = (nx ? (s.xp - LEVELS[s.level]) / (nx - LEVELS[s.level]) * 100 : 100) + '%';
-    const c = $('t-cash').lastElementChild; txt(c, Math.abs(s.cash) >= 1e7 ? num(s.cash / 1e6, 2) + ' mln zł' : zl(s.cash)); c.className = s.cash < 0 ? 'neg' : ''; txt($('t-rep').lastElementChild, num(s.rep) + '/100');
+    const c = $('t-cash').lastElementChild; txt(c, Math.abs(s.cash) >= 1e7 ? big(s.cash) : zl(s.cash)); c.className = s.cash < 0 ? 'neg' : ''; txt($('t-rep').lastElementChild, num(s.rep) + '/100');
     const d = $('t-date').children; txt(d[0], WEATHER[s.weather].n + (s.overtime ? ', nadgodziny' : '')); txt(d[1], Sim.dateOf(s.day).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })); d[2].firstElementChild.style.width = (s.day % 1 * 100) + '%';
     document.querySelectorAll('#speed button').forEach((b) => { const v = String(+b.dataset.v === UI.speed); if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v); });
   }

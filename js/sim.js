@@ -26,7 +26,8 @@
   // ---------- pomocnicze ----------
   const START = Date.UTC(2026, 2, 2);
   const dateOf = (day) => new Date(START + Math.floor(day) * 864e5);
-  const money = (v) => Math.round(v).toLocaleString('pl-PL').replace(/\s/g, '\u00a0') + '\u00a0zł';
+  const mld = (v) => (v / 1e9).toLocaleString('pl-PL', { maximumFractionDigits: 3 }) + '\u00a0mld\u00a0zł';
+  const money = (v) => Math.abs(Math.round(v)) >= 1e9 ? mld(v) : Math.round(v).toLocaleString('pl-PL').replace(/\s/g, '\u00a0') + '\u00a0zł';
 
   const maxProjects = (s) => 2 + s.upg.biuro;
   const maxWorkers = (s) => 8 + s.upg.socjal * 8;
@@ -1304,7 +1305,7 @@
   function quick(s) { checkGoals(s); checkBadges(s); checkScen(s); autoBuy(s); } // po decyzjach gracza, bez czekania na nowy dzień
 
   root.Sim = {
-    create, tick, quick, drain, dispatch, money, dateOf, estimate, basePrice, activeStages, projProgress, remainWork, needMach,
+    create, tick, quick, drain, dispatch, money, mld, dateOf, estimate, basePrice, activeStages, projProgress, remainWork, needMach,
     maxProjects, maxWorkers, capacity, stockVol, creditLimit, debtFloor, demand, incoming, disc, deliv,
     sign, reject, negotiate, negChance, bid, bidChance, plotPrice, ownValue, ownRent, buildOwn, sellOwn,
     hire, fire, bonus, pin, refreshCands, order, sellMat, buyMach, sellMach, machValue, service, serviceCost, upgrade, borrow, repay, cancel,
