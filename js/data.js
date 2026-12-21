@@ -255,7 +255,7 @@
       names: ['Stary Rynek', 'Familoki', 'Wzgórze Barbary', 'Huta', 'Nad Kanałem', 'Nowe Centrum', 'Zielone Hałdy', 'Suchy Port', 'Ogrody Szybowe', 'Dzielnica Biznesu'] },
   };
   // nazwy dzielnic zależą od miasta, reszta układu jest wspólna
-  const useCity = (id) => { const C = CITY[id] || CITY.debowiec; DIST.forEach((D, i) => { D.n = C.names[i]; }); return C; };
+  const useCity = (id) => { const C = CITY[id] || CITY.debowiec; DIST.forEach((D, i) => { D.n = C.names[i]; }); root.FD.cityName = C.n; return C; };
   // stały bonus za każdą przeprowadzkę; można brać ten sam kilka razy
   const PERK = {
     mat:     { n: 'Umowy z hurtowniami', d: 'Materiały tańsze o 8%' },

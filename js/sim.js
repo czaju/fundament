@@ -1235,6 +1235,11 @@
 
   // ---------- zdarzenia losowe ----------
   const site = (s) => s.projects.find((p) => p.id === s.event.pid);
+  // losowy wynik meczu: r > 0 wygrana, 0 remis, r < 0 porażka; pierwsze bramki są naszej drużyny
+  function matchScore(s) {
+    const q = rnd(s), low = ri(s, 0, 3), up = low + ri(s, 1, 3);
+    return q < 0.45 ? { r: 1, t: up + ':' + low } : q < 0.7 ? { r: 0, t: low + ':' + low } : { r: -1, t: low + ':' + up };
+  }
   const EVENTS = {
     pip: { w: 1.2, c: (s) => s.projects.length, t: 'Kontrola inspekcji pracy',
       x: () => 'Na placu stoi inspektor z teczką i prosi o dokumenty BHP.',
@@ -1268,7 +1273,10 @@
         ['Odwołaj się do lojalności', (s, w) => { if (rnd(s) * 100 < w.morale * 0.8) return '„Z wami zaczynałem, z wami skończę”. Zostaje.'; s.workers = s.workers.filter((x) => x !== w); dispatch(s); return 'Nie wyszło. Szukaj następcy.'; }]] },
     sponsor: { w: 0.8, t: 'Lokalny klub szuka sponsora',
       x: (s) => 'Prezes LKS Orzeł ' + cityOf(s).n + ' proponuje logo firmy na koszulkach juniorów.',
-      o: [['Sponsoruj', (s) => { const c = 3000 + 3000 * s.level; pay(s, c, 'other'); addRep(s, 4); return 'Wydatek ' + money(c) + '. Juniorzy wygrali 5:1, renoma rośnie.'; }],
+      o: [['Sponsoruj', (s) => {
+        const c = 3000 + 3000 * s.level, m = matchScore(s); pay(s, c, 'other');
+        if (m.r > 0) { addRep(s, 4); return 'Wydatek ' + money(c) + '. Juniorzy wygrali ' + m.t + ', renoma rośnie.'; }
+        return 'Wydatek ' + money(c) + '. Juniorzy ' + (m.r ? 'przegrali ' : 'zremisowali ') + m.t + '. Kibice ledwo zauważyli logo, renoma bez zmian.'; }],
         ['Odmów grzecznie', () => 'Prezes poszedł do piekarni.']] },
     promo: { w: 1.1, c: (s) => capacity(s) - stockVol(s) > 60, t: 'Wyprzedaż w hurtowni',
       x: () => 'Hurtownia czyści plac: pustaki i cegła 40% taniej, do wzięcia od ręki.',
@@ -1330,7 +1338,7 @@
     mecz: { w: 1, c: (s) => megaBuilt(s, 'stadion'), t: 'Derby na stadionie',
       x: () => 'Całe miasto żyje meczem. Klub proponuje Twoje logo na bandach.',
       o: [['Wykup bandy (250 000 zł)', (s) => { pay(s, 250000, 'other'); addRep(s, 4); return 'Logo w telewizji, renoma rośnie.'; }],
-        ['Nie tym razem', () => 'Wygrali 2:1, ale bez Twojego logo.']] },
+        ['Nie tym razem', (s) => { const m = matchScore(s); return (m.r > 0 ? 'Wygrali ' : m.r ? 'Przegrali ' : 'Zremisowali ') + m.t + ', ale bez Twojego logo.'; }]] },
     // rywal: te dwa wydarzenia uruchamiają tylko contest() i nemesis(), dlatego waga 0
     licytacja: { w: 0, t: 'Licytacja o działkę',
       x: (s) => { const p = lot(s), B = boss(s); return p && B ? B.n + ' (' + s.nem.f + ') też chce działkę ' + (p.id + 1) + ', ' + DIST[p.d || 0].n + ', i podbija cenę. Na początku było ' + money(s.event.base) + '.' : 'Sprzedający zmienił zdanie.'; },

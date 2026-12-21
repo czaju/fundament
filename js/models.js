@@ -683,7 +683,7 @@
     }
     const g = new T3.BufferGeometry(); g.dispose = () => {}; // wspólna geometria z pamięci podręcznej: zwolnienie i ponowne użycie gubiło bufory i model znikał
     g.setAttribute('position', new T3.BufferAttribute(pos, 3)); g.setAttribute('normal', new T3.BufferAttribute(nor, 3)); g.setAttribute('color', new T3.BufferAttribute(co, 3)); g.setAttribute('aP', new T3.BufferAttribute(ap, 1)); g.setIndex(new T3.BufferAttribute(I, 1));
-    g.computeBoundingSphere();
+    g.computeBoundingSphere(); g.userData.C4 = C;
     return (gcache[key] = g);
   }
   const lightMat = new T3.MeshBasicMaterial({ vertexColors: true });
@@ -712,6 +712,70 @@
       g.p.push(_v3.x, _v3.y, _v3.z); g.n.push(_n3.x, _n3.y, _n3.z); g.c.push(C[i], C[i + 1], C[i + 2]); g.l.push(k === 's' ? A[I[t]] : lit || 0);
     }
   }
+  // część z kolorami nadanymi przy wstawianiu; w szkle każde okno losuje, czy nocą świeci
+  function putT(g, n, pn, k, m, tA, tB, lit, mul) {
+    const ge = partGeo(n, pn, k); if (!ge) return;
+    const P = ge.attributes.position.array, N = ge.attributes.normal.array, C = ge.attributes.color.array, M4 = ge.userData.C4, A = ge.attributes.aP.array, I = ge.index.array, e = m.elements; _m3.getNormalMatrix(m); const f = _m3.elements;
+    let lv = 0;
+    for (let t = 0; t < I.length; t++) {
+      if (lit && t % 36 === 0) lv = lit();
+      const v = I[t], i = v * 3, x = P[i], y = P[i + 1], z = P[i + 2], a = N[i], b = N[i + 1], c = N[i + 2], q = M4[v * 4 + 3], tn = mul || (q >= 200 ? tA : q >= 100 ? tB : null);
+      g.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+      const nx = f[0] * a + f[3] * b + f[6] * c, ny = f[1] * a + f[4] * b + f[7] * c, nz = f[2] * a + f[5] * b + f[8] * c, L = Math.hypot(nx, ny, nz) || 1; g.n.push(nx / L, ny / L, nz / L);
+      if (tn) g.c.push(C[i] * tn.r, C[i + 1] * tn.g, C[i + 2] * tn.b); else g.c.push(C[i], C[i + 1], C[i + 2]);
+      g.l.push(k === 's' ? A[v] : lv);
+    }
+  }
+  // budynek z Blendera rozłożony na kroki budowy
+  const CROWN = ['#5d8c3a', '#6c9a41', '#55843a', '#76a047'].map((c) => new T3.Color(c));
+  const UP = new T3.Vector3(0, 1, 0), WHT = new T3.Color('#ffffff');
+  // części jednego modelu wstawione w dane miejsce; tint: [kolor A, kolor B], sc: liczba albo [x, y, z]
+  function parts(n, x, y, z, ry, sc, tint, crown) {
+    if (!AS || !AS[n]) return [];
+    const k = Array.isArray(sc) ? sc : [sc || 1, sc || 1, sc || 1], m = new T3.Matrix4().compose(new T3.Vector3(x, y, z), new T3.Quaternion().setFromAxisAngle(UP, ry || 0), new T3.Vector3(k[0], k[1], k[2])), c = (tint || []).map((q) => new T3.Color(q));
+    return AS[n].parts.map((pt) => ({ n, pn: pt.n, m: pt.o[0] || pt.o[1] || pt.o[2] ? m.clone().multiply(new T3.Matrix4().makeTranslation(pt.o[0], pt.o[1], pt.o[2])) : m, tA: c[0] || WHT, tB: c[1] || c[0] || WHT, mul: pt.n === 'crown' ? crown || CROWN[Math.abs(Math.round(x * 7 + z * 3)) % 4] : null }));
+  }
+  function describe(key, seed) {
+    const A = AS[key], R = rng(seed + 5), pk = (L) => (L.length ? L[Math.floor(R() * L.length)] : '#ffffff'), a = pk(A.A), c = pk(A.B), tA = new T3.Color(a), tB = new T3.Color(c), city = ((window.FD && window.FD.cityName) || 'Dębowiec').toUpperCase();
+    const signs = A.signs.map(([st, at, tx, x, y, z, w, h, bg, fg, ry]) => ({ st, at, text: tx[Math.floor(R() * tx.length)].replace('{CITY}', city), x, y, z, w, h, bg: bg === 'A' ? a : bg === 'B' ? c : bg, fg, ry }));
+    const ents = A.steps.map(([st, at, pn, x, y, z, raw]) => ({ st, at, raw, n: key, pn, m: new T3.Matrix4().makeTranslation(x, y, z), tA, tB, win: 1 }));
+    A.props.forEach(([st, at, n, x, y, z, ry, sc, cl]) => parts(n, x, y, z, ry, sc, cl.map((q) => (q === 'A' ? a : q === 'B' ? c : q)), CROWN[Math.floor(R() * 4)]).forEach((e) => ents.push(Object.assign(e, { st, at, prop: 1 }))));
+    return { ents, signs, meta: A };
+  }
+  const winLit = (seed) => { const R = rng(seed + 77); return () => (R() < 0.52 ? 0.4 + R() * 0.6 : 0); }, lampLit = () => 1.5;
+  function fromBlender(b, key, seed) {
+    const d = describe(key, seed), S = {}, lit = winLit(seed);
+    d.ents.forEach((e) => { const k = e.prop ? e.st + e.at : 0, s = k && S[k] ? S[k] : b.step(e.st, e.at, e.raw ? { raw: 1 } : null); if (k) S[k] = s; putT(s.s, e.n, e.pn, 's', e.m, e.tA, e.tB, null, e.mul); putT(s.g, e.n, e.pn, 'g', e.m, e.tA, e.tB, e.win ? lit : null); putT(s.g, e.n, e.pn, 'l', e.m, e.tA, e.tB, lampLit); });
+    d.signs.forEach((q) => b.signs.push(q));
+    return { W: d.meta.W, D: d.meta.D, H: d.meta.H, cx: d.meta.cx };
+  }
+  // wiele części w jednej siatce z indeksami: szybkie wczytywanie i mniej pamięci niż trójkąt po trójkącie
+  function fuseGeo(ents, kinds, lit) {
+    const L = []; let nv = 0, ni = 0;
+    ents.forEach((e) => kinds.forEach((k) => { const ge = partGeo(e.n, e.pn, k); if (!ge) return; L.push([e, k, ge]); nv += ge.attributes.position.count; ni += ge.index.count; }));
+    if (!ni) return null;
+    const p = new Float32Array(nv * 3), n = new Float32Array(nv * 3), c = new Float32Array(nv * 3), a = new Float32Array(nv), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v0 = 0, i0 = 0;
+    L.forEach(([e, k, ge]) => {
+      const P = ge.attributes.position.array, N = ge.attributes.normal.array, C = ge.attributes.color.array, M4 = ge.userData.C4, A = ge.attributes.aP.array, X = ge.index.array, m = e.m.elements, q = P.length / 3; _m3.getNormalMatrix(e.m); const f = _m3.elements, pure = f[1] === 0 && f[2] === 0 && f[0] === 1 && f[4] === 1;
+      for (let v = 0; v < q; v++) {
+        const i = v * 3, o = (v0 + v) * 3, x = P[i], y = P[i + 1], z = P[i + 2], nx = N[i], ny = N[i + 1], nz = N[i + 2], w = M4[v * 4 + 3], t = e.mul || (w >= 200 ? e.tA : w >= 100 ? e.tB : null);
+        p[o] = m[0] * x + m[4] * y + m[8] * z + m[12]; p[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; p[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+        if (pure) { n[o] = nx; n[o + 1] = ny; n[o + 2] = nz; } else { const a1 = f[0] * nx + f[3] * ny + f[6] * nz, b1 = f[1] * nx + f[4] * ny + f[7] * nz, c1 = f[2] * nx + f[5] * ny + f[8] * nz, l = Math.hypot(a1, b1, c1) || 1; n[o] = a1 / l; n[o + 1] = b1 / l; n[o + 2] = c1 / l; }
+        if (t) { c[o] = C[i] * t.r; c[o + 1] = C[i + 1] * t.g; c[o + 2] = C[i + 2] * t.b; } else { c[o] = C[i]; c[o + 1] = C[i + 1]; c[o + 2] = C[i + 2]; }
+        a[v0 + v] = k === 's' ? A[v] : k === 'l' ? 1.5 : 0;
+      }
+      let lv = 0; const w = k === 'g' && e.win && lit;
+      for (let t = 0; t < X.length; t++) { if (w && t % 36 === 0) lv = lit(); I[i0 + t] = X[t] + v0; if (w) a[v0 + X[t]] = lv; }
+      v0 += q; i0 += X.length;
+    });
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(p, 3)); g.setAttribute('normal', new T3.BufferAttribute(n, 3)); g.setAttribute('color', new T3.BufferAttribute(c, 3)); g.setAttribute('aP', new T3.BufferAttribute(a, 1)); g.setIndex(new T3.BufferAttribute(I, 1)); return g;
+  }
+  function fuse(ents, lit, noShadow) {
+    const o = grp(), s = fuseGeo(ents, ['s']), g = fuseGeo(ents, ['g', 'l'], lit);
+    if (s) { const m = new T3.Mesh(s, solid); m.castShadow = !noShadow; m.receiveShadow = true; o.add(m); } if (g) { const m = new T3.Mesh(g, glass); m.receiveShadow = true; o.add(m); } return o;
+  }
+  // [nazwa, x, y, z, obrót, skala, kolory] -> jedna bryła
+  const kit = (L, noShadow) => fuse(L.flatMap((q) => parts(...q)), null, noShadow);
   // doklejenie części modelu do budowniczego G (jedna siatka na plac budowy)
   const _v3 = new T3.Vector3(), _n3 = new T3.Vector3();
   function put(g, n, pn, x, y, z, ry, sc, tint) {
@@ -769,18 +833,26 @@
   // ---------- składanie ----------
   const cache = {};
   function building(type, seed) {
-    const key = type + '|' + seed; if (cache[key]) return cache[key];
-    const b = new B(seed), d = MAKE[type](b); const r = { type, steps: b.steps.filter((s) => !s.s.empty || !s.g.empty), signs: b.signs, W: d.W, D: d.D, H: d.H, cx: d.cx || 0, deep: { garaz: 0.9, dom: 1.2, willa: 1.3, pawilon: 1.1, hala: 1.2, kamienica: 2, szkola: 1.6, blok: 2, szpital: 2.4, biurowiec: 2.6, wiezowiec: 3, przedszkole: 1.1, stacja: 1, remiza: 1.4, hotel: 2, market: 1.2, parking: 1.5, apartamentowiec: 2.4, galeria: 2.4, kampus: 2.8, rezydencja: 2.6, drapacz: 3.4 }[type] || 0 };
+    const key = type + '|' + seed + '|' + (window.FD ? window.FD.cityName : ''); if (cache[key]) return cache[key];
+    const b = new B(seed), d = AS && AS['b_' + type] ? fromBlender(b, 'b_' + type, seed) : MAKE[type](b); const r = { type, steps: b.steps.filter((s) => !s.s.empty || !s.g.empty), signs: b.signs, W: d.W, D: d.D, H: d.H, cx: d.cx || 0, deep: { garaz: 0.9, dom: 1.2, willa: 1.3, pawilon: 1.1, hala: 1.2, kamienica: 2, szkola: 1.6, blok: 2, szpital: 2.4, biurowiec: 2.6, wiezowiec: 3, przedszkole: 1.1, stacja: 1, remiza: 1.4, hotel: 2, market: 1.2, parking: 1.5, apartamentowiec: 2.4, galeria: 2.4, kampus: 2.8, rezydencja: 2.6, drapacz: 3.4 }[type] || 0 };
     const ks = Object.keys(cache); if (ks.length > 14) delete cache[ks[0]];
     return (cache[key] = r);
   }
   function signMesh(s) { const m = sign(s.text, s.w, s.h, s.bg, s.fg); m.position.set(s.x, s.y, s.z); m.rotation.y = s.ry; return m; }
   // gotowy budynek jako dwie siatki
   function finished(type, seed) {
+    if (AS && AS['b_' + type]) {
+      const d = describe('b_' + type, seed), r = fuse(d.ents.filter((e) => !e.raw && e.st !== 'fund'), winLit(seed));
+      d.signs.forEach((q) => r.add(signMesh(q))); r.userData.H = d.meta.H; return r;
+    }
     const b = building(type, seed), s = new G(), g = new G(); b.steps.forEach((x) => { if (x.raw) return; s.add(x.s); g.add(x.g); });
     const r = grp(); r.add(s.mesh()); if (!g.empty) { const m = g.mesh(glass, false); r.add(m); } b.signs.forEach((q) => r.add(signMesh(q))); r.userData.H = b.H; return r;
   }
   function scaffold(W, D, H) {
+    if (has('rusztowanie')) {
+      const L = [], lv = Math.max(1, Math.floor(H / 2)), run = (len, dist, ry) => { const n = Math.max(1, Math.round(len / 2.6)), k = len / n / 2.6, c = Math.cos(ry), s = Math.sin(ry); for (let i = 0; i < n; i++) for (let l = 0; l < lv; l++) { const u = -len / 2 + (i + 0.5) * len / n, x = u * c + dist * s, z = -u * s + dist * c; L.push(['rusztowanie', x, l * 2, z, ry, [k, 1, 1]]); if (i === 0 && ry === 0) L.push(['drabina', x + (l % 2 ? 0.6 : -0.6), l * 2, z - 0.2, ry, 1]); } };
+      run(W + 2.6, D / 2 + 1.25, 0); run(W + 2.6, D / 2 + 1.25, Math.PI); run(D + 1.2, W / 2 + 1.25, Math.PI / 2); run(D + 1.2, W / 2 + 1.25, -Math.PI / 2); return kit(L);
+    }
     const g = new G(), o = 1, w = W / 2 + o, d = D / 2 + o, lv = Math.max(1, Math.floor(H / 2)); const P = '#aab0b3';
     const run = (L, put) => { const n = Math.max(2, Math.round(L / 2.6)); for (let i = 0; i <= n; i++) { const u = -L / 2 + L * i / n; put(u, 0, 0.09, lv * 2 + 1, 0.09, P); put(u, 0, 0.09, lv * 2 + 1, 0.09, P, 0.8); } for (let l = 1; l <= lv; l++) { put(0, l * 2 - 0.1, L, 0.08, 0.8, WOOD, 0.4); put(0, l * 2 + 0.95, L, 0.06, 0.06, '#d8541f', 0.8); } };
     run(W + 2, (u, y, a, h, b, c, k) => { g.box(u, y, d - 0.4 + (k || 0), a, h, b, c); g.box(u, y, -d + 0.4 - (k || 0), a, h, b, c); });
@@ -789,6 +861,11 @@
   }
   // ogrodzenie, kontener, toaleta, tablica
   function siteProps(R) {
+    if (has('ogrodzenie')) {
+      const L = [], e = 13.6, st = e * 2 / 12; for (let i = 0; i < 12; i++) { const u = -e + (i + 0.5) * st, c = [i % 4 === 1 ? '#e8541f' : '#d5d8d8']; L.push(['ogrodzenie', u, 0, -e, Math.PI, 1, c], ['ogrodzenie', -e, 0, u, -Math.PI / 2, 1, c], ['ogrodzenie', e, 0, u, Math.PI / 2, 1, c]); if (i < 8 || i > 9) L.push(['ogrodzenie', u, 0, e, 0, 1, c]); }
+      L.push(['kontener', -10.6, 0, -11.7, Math.PI], ['toaleta', -6.6, 0, -12.2, Math.PI], ['pacholek', 4.2, 0, 12.4], ['pacholek', 6.4, 0, 12.6], ['pacholek', 8.6, 0, 12.4]);
+      const r = kit(L), g = new G(); g.box(10.6, 0, 13.2, 0.12, 2.9, 0.12, '#8d9194'); g.box(12.9, 0, 13.2, 0.12, 2.9, 0.12, '#8d9194'); r.add(g.mesh()); return r;
+    }
     const r = grp(), g = new G(), e = 13.6;
     for (let i = 0; i < 12; i++) { const u = -e + (i + 0.5) * e / 6; const p = (x, z, ry) => { const c = i % 4 === 1 ? '#e8541f' : '#d5d8d8'; if (ry) { g.box(x, 0.25, z, 0.05, 1.5, e / 6 - 0.1, c, { p: 3 }); g.box(x, 0, z - e / 12, 0.5, 0.25, 0.3, '#6d6f70'); } else { g.box(x, 0.25, z, e / 6 - 0.1, 1.5, 0.05, c, { p: 3 }); g.box(x - e / 12, 0, z, 0.3, 0.25, 0.5, '#6d6f70'); } }; p(u, -e, 0); p(-e, u, 1); p(e, u, 1); if (i < 8 || i > 9) p(u, e, 0); }
     if (has('kontener')) {
@@ -802,6 +879,16 @@
   }
   // sterta materiału zależna od etapu
   function pile(stage, big) {
+    if (has('zapas_stal')) {
+      const L = [], row = (nm, k, z0, dz, x) => { for (let i = 0; i < k; i++) L.push([nm, (x || 10.5) + (i % 2) * 1.6, 0, z0 + Math.floor(i / 2) * dz, (i % 3) * 0.06]); };
+      if (stage === 'ziemne' || stage === 'rozb') L.push(['zapas_ziemia', 11, 0, -1, 0.4]);
+      if (stage === 'fund') L.push(['zapas_stal', 11.2, 0, -4], ['zapas_drewno', 11.2, 0, 3]);
+      if (stage === 'konstr') { row('paleta', big ? 10 : 6, -7, 1.6); L.push(['zapas_drewno', 11.2, 0, big ? 5.4 : 2.6]); }
+      if (stage === 'dach') { L.push(['zapas_drewno', 11.2, 0, -5]); row('zapas_dach', big ? 8 : 4, 0, 1.6); }
+      if (stage === 'inst') { L.push(['zapas_rury', 11.2, 0, -5.5]); row('zapas_okna', big ? 6 : 4, -1.6, 1.8); }
+      if (stage === 'wyk') row('zapas_wyk', big ? 8 : 5, -5, 1.6);
+      return L.length ? kit(L) : null;
+    }
     const g = new G(), R = rng(7), n = big ? 2 : 1;
     if (stage === 'ziemne' || stage === 'rozb') { g.blob(11, 0, -3, 2.4, '#7a5b3c', 0.75, R); g.blob(11.4, 0, 0.4, 1.8, '#86664a', 0.7, R); }
     if (stage === 'fund') { for (let i = 0; i < 9 * n; i++) g.box(11.4 - (i % 3) * 0.12, 0.1 + Math.floor(i / 3) * 0.12, -3, 0.08, 0.08, 6, '#7c4a35'); for (let i = 0; i < 6; i++) g.box(10.6 + (i % 2) * 0.1, i * 0.14, 3, 1.4, 0.12, 3, WOOD, { p: 2 }); }
@@ -816,5 +903,5 @@
   const B3 = has('koparka');
   window.Models = { G, B, rng, shade, solid, glass, U, sign, building, finished, signMesh, scaffold, siteProps, pile, RAW, CON, WOOD,
     excavator: B3 ? excavatorB : excavator, mixer: B3 ? mixerB : mixer, crane: B3 ? craneB : crane, truck: B3 ? truckB : truck, carMesh: B3 ? carB : carMesh, person: B3 ? personB : person,
-    asset, partGeo, put, putM, has, lightMat, bus: () => asset('autobus', { tint: ['#d4213d'] }) };
+    asset, partGeo, put, putM, kit, has, lightMat, bus: () => asset('autobus', { tint: ['#d4213d'] }) };
 })();
