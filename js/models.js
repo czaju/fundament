@@ -678,10 +678,10 @@
     const tA = tints && tints[0] ? new T3.Color(tints[0]) : null, tB = tints && tints[1] ? new T3.Color(tints[1]) : null;
     for (let i = 0; i < nv; i++) {
       for (let k = 0; k < 3; k++) { pos[i * 3 + k] = P[i * 3 + k] * S; nor[i * 3 + k] = N[i * 3 + k] / 127; }
-      const m = C[i * 4 + 3], t = m === 255 ? tA : m === 128 ? tB : null;
+      const m = C[i * 4 + 3], t = m >= 200 ? tA : m >= 100 ? tB : null; if (gk === 's' && m) ap[i] = m === 255 || m === 128 ? 0 : m % 100; // wzór: 1 cegła, 2 deski, 3 blacha
       co[i * 3] = LUT[C[i * 4]] * (t ? t.r : 1); co[i * 3 + 1] = LUT[C[i * 4 + 1]] * (t ? t.g : 1); co[i * 3 + 2] = LUT[C[i * 4 + 2]] * (t ? t.b : 1);
     }
-    const g = new T3.BufferGeometry();
+    const g = new T3.BufferGeometry(); g.dispose = () => {}; // wspólna geometria z pamięci podręcznej: zwolnienie i ponowne użycie gubiło bufory i model znikał
     g.setAttribute('position', new T3.BufferAttribute(pos, 3)); g.setAttribute('normal', new T3.BufferAttribute(nor, 3)); g.setAttribute('color', new T3.BufferAttribute(co, 3)); g.setAttribute('aP', new T3.BufferAttribute(ap, 1)); g.setIndex(new T3.BufferAttribute(I, 1));
     g.computeBoundingSphere();
     return (gcache[key] = g);
@@ -701,6 +701,16 @@
       });
     });
     root.userData.parts = parts; return root;
+  }
+  // to samo z pełną macierzą i wyborem siatki (s: bryła, g: szkło, l: światło)
+  const _m3 = new T3.Matrix3();
+  function putM(g, n, pn, k, m, tint, lit) {
+    const ge = partGeo(n, pn, k, tint); if (!ge) return;
+    const P = ge.attributes.position.array, N = ge.attributes.normal.array, C = ge.attributes.color.array, A = ge.attributes.aP.array, I = ge.index.array; _m3.getNormalMatrix(m);
+    for (let t = 0; t < I.length; t++) {
+      const i = I[t] * 3; _v3.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(m); _n3.set(N[i], N[i + 1], N[i + 2]).applyMatrix3(_m3).normalize();
+      g.p.push(_v3.x, _v3.y, _v3.z); g.n.push(_n3.x, _n3.y, _n3.z); g.c.push(C[i], C[i + 1], C[i + 2]); g.l.push(k === 's' ? A[I[t]] : lit || 0);
+    }
   }
   // doklejenie części modelu do budowniczego G (jedna siatka na plac budowy)
   const _v3 = new T3.Vector3(), _n3 = new T3.Vector3();
@@ -806,5 +816,5 @@
   const B3 = has('koparka');
   window.Models = { G, B, rng, shade, solid, glass, U, sign, building, finished, signMesh, scaffold, siteProps, pile, RAW, CON, WOOD,
     excavator: B3 ? excavatorB : excavator, mixer: B3 ? mixerB : mixer, crane: B3 ? craneB : crane, truck: B3 ? truckB : truck, carMesh: B3 ? carB : carMesh, person: B3 ? personB : person,
-    asset, partGeo, put, has, lightMat, bus: () => asset('autobus', { tint: ['#d4213d'] }) };
+    asset, partGeo, put, putM, has, lightMat, bus: () => asset('autobus', { tint: ['#d4213d'] }) };
 })();

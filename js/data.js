@@ -207,5 +207,62 @@
   // mieszkańcy na budynek, do licznika ludności
   const POP = { garaz: 0, dom: 4, willa: 5, pawilon: 2, hala: 6, kamienica: 36, szkola: 30, blok: 140, szpital: 60, biurowiec: 90, wiezowiec: 520, ruin: 0, hotel: 50, apartamentowiec: 180, przedszkole: 0, stacja: 0, remiza: 0, market: 0, parking: 0, galeria: 0, stadion: 0, dworzec: 0, wieza: 0, arena: 0, kampus: 120, rezydencja: 320, drapacz: 700 };
 
-  root.FD = { MAT, TRADE, STAGE, ORDER, TYPE, MACH, UPG, LEVELS, LVNAME, WEATHER, DIFF, FIRST_M, FIRST_F, LAST, CLIENT_P, CLIENT_B, CLIENT_G, RIVALS, DIST, LAYOUT, POP, MEGA, RING };
+  // Brygadziści: każdy ma jedną cechę. Liczby rosną o 15% z każdym poziomem (1-5).
+  // sp: tempo całej budowy, st+sb: tempo wybranych etapów, q: jakość, mat: oszczędność materiałów,
+  // mor: morale dziennie, safe: mniej wypadków, wx: pogoda mniej przeszkadza, learn: szybsza nauka ekipy
+  const TRAIT = {
+    szybki:     { n: 'W gorącej wodzie kąpany', d: 'Pogania wszystkich. Jest szybko, ale mniej dokładnie.', sp: 0.2, q: -6 },
+    dokladny:   { n: 'Perfekcjonista',          d: 'Każdą ścianę mierzy trzy razy. Wolniej, za to pięknie.', sp: -0.06, q: 9 },
+    wysokosci:  { n: 'Mistrz wysokości',        d: 'Mury i dach to żywioł tej osoby.', st: ['konstr', 'dach'], sb: 0.28 },
+    wykopy:     { n: 'Król wykopów',            d: 'Zna każdą koparkę po imieniu.', st: ['rozb', 'ziemne', 'fund'], sb: 0.4 },
+    wnetrza:    { n: 'Złota rączka',            d: 'Instalacje i wykończenie idą jak po maśle.', st: ['inst', 'wyk'], sb: 0.28 },
+    dusza:      { n: 'Dusza ekipy',             d: 'Żart na każdą okazję. Ludzie pracują chętniej i uważniej.', mor: 1.2, safe: 0.4 },
+    gospodarz:  { n: 'Dobry gospodarz',         d: 'Nic się nie marnuje, nawet gwoździe.', mat: 0.08 },
+    hart:       { n: 'Zahartowany charakter',   d: 'Deszcz to nie deszcz, śnieg to nie śnieg.', wx: 0.7 },
+    nauczyciel: { n: 'Nauczyciel',              d: 'Ekipa na tej budowie uczy się dużo szybciej.', learn: 2 },
+  };
+  const FXP = [0, 0, 12, 32, 65, 120]; // doświadczenie brygadzisty na kolejne poziomy
+
+  // Ulepszenia własnych budynków. cost: część ceny budynku, rent: premia do czynszu, t: jakie budynki (brak = każdy)
+  const IMP = {
+    foto:  { n: 'Fotowoltaika',       d: 'Panele na dachu, niższe rachunki', cost: 0.03, rent: 0.07 },
+    winda: { n: 'Winda panoramiczna', d: 'Szklany szyb przy elewacji', cost: 0.05, rent: 0.12, t: ['kamienica', 'blok', 'hotel', 'apartamentowiec', 'biurowiec', 'galeria', 'parking', 'szkola', 'szpital'] },
+    garaz: { n: 'Garaż podziemny',    d: 'Zjazd i miejsca dla najemców', cost: 0.08, rent: 0.17, t: ['kamienica', 'blok', 'hotel', 'apartamentowiec', 'biurowiec', 'kampus', 'rezydencja', 'wiezowiec', 'drapacz', 'galeria'] },
+    ogrod: { n: 'Ogród',              d: 'Drzewa, rabaty i ławki', cost: 0.025, rent: 0.06 },
+    ilu:   { n: 'Iluminacja',         d: 'Budynek świeci nocą', cost: 0.02, rent: 0.05, t: ['hotel', 'galeria', 'biurowiec', 'kampus', 'rezydencja', 'wiezowiec', 'drapacz', 'market', 'apartamentowiec', 'kamienica'] },
+  };
+
+  // Rywale: szef jednej z konkurencyjnych firm, który uwziął się na gracza
+  const BOSS = [
+    { n: 'Zenon Twardoń',   f: 'Betonex Plus', d: 'Buduje od czterdziestu lat i nie lubi nowych na swoim terenie.' },
+    { n: 'Krystyna Rębacz', f: 'Solid-Mur',    d: 'Wygrywa przetargi, zanim inni otworzą kopertę.' },
+    { n: 'Bogdan Skała',    f: 'Tanbud',       d: 'Tanio, szybko i zawsze z uśmiechem, który nic dobrego nie wróży.' },
+  ];
+
+  // Miasta do wyboru po wygranej. val: mnożnik wartości i czynszu (grupa z SYN albo typ), work: trudniejsze etapy,
+  // want: częstsze zlecenia, land: ceny gruntów, wear: zużycie sprzętu, storm: burze, winter: długa zima
+  const CITY = {
+    debowiec: { n: 'Dębowiec', t: 'Na nizinach', d: 'Spokojne miasto bez niespodzianek. Tu wszystko się zaczęło.', plus: ['Łagodna pogoda i równy teren'], minus: ['Żadnych szczególnych premii'],
+      names: DIST.map((D) => D.n) },
+    jantar: { n: 'Jantarowo', t: 'Nad morzem', d: 'Kurort nad zimnym morzem. Turyści płacą dobrze, ale sól i sztormy nie mają litości.', plus: ['Hotele warte o 30% więcej', 'Domy i apartamenty warte o 5% więcej', 'Dużo zleceń na hotele i apartamentowce'], minus: ['Sprzęt zużywa się o połowę szybciej', 'Częste burze i sztormy'],
+      val: { hot: 1.3, res: 1.05 }, want: { hotel: 2.6, apartamentowiec: 1.8 }, wear: 1.5, storm: 4,
+      names: ['Stary Port', 'Zatorze', 'Klifowe Wzgórze', 'Stocznia', 'Nad Kanałem', 'Centrum Morskie', 'Bursztynowe Tarasy', 'Port Kontenerowy', 'Nadmorskie Ogrody', 'Marina Biznesu'] },
+    gorzyca: { n: 'Górzyca', t: 'W górach', d: 'Miasteczko pod szczytami. Każdy chce tu dom z widokiem, tylko skała i śnieg są innego zdania.', plus: ['Domy i wille warte o 25% więcej', 'Hotele warte o 15% więcej'], minus: ['Skała: wykop o 30% dłuższy, fundamenty o 10%', 'Zima trwa od listopada do marca'],
+      val: { hot: 1.15, dom: 1.25, willa: 1.25 }, want: { willa: 2, dom: 1.4, hotel: 1.6 }, work: { ziemne: 1.3, fund: 1.1 }, winter: true,
+      names: ['Górski Rynek', 'Pod Lasem', 'Słoneczny Stok', 'Tartaki', 'Nad Potokiem', 'Nowy Rynek', 'Halne Tarasy', 'Dolny Terminal', 'Ogrody pod Reglami', 'Szklana Dolina'] },
+    weglowice: { n: 'Węglowice', t: 'Na Śląsku', d: 'Dawne miasto kopalń, które stawia na przemysł i biura. Grunty tanie, bo pod ziemią wciąż coś się rusza.', plus: ['Grunty tańsze o 30%', 'Hale i stacje warte o 25% więcej, biurowce o 10%'], minus: ['Szkody górnicze: fundamenty o 25% dłuższe', 'Tąpnięcia psują jakość budynków'],
+      val: { ind: 1.25, off: 1.1 }, want: { hala: 2, stacja: 1.4, biurowiec: 1.5 }, work: { fund: 1.25 }, land: 0.7,
+      names: ['Stary Rynek', 'Familoki', 'Wzgórze Barbary', 'Huta', 'Nad Kanałem', 'Nowe Centrum', 'Zielone Hałdy', 'Suchy Port', 'Ogrody Szybowe', 'Dzielnica Biznesu'] },
+  };
+  // nazwy dzielnic zależą od miasta, reszta układu jest wspólna
+  const useCity = (id) => { const C = CITY[id] || CITY.debowiec; DIST.forEach((D, i) => { D.n = C.names[i]; }); return C; };
+  // stały bonus za każdą przeprowadzkę; można brać ten sam kilka razy
+  const PERK = {
+    mat:     { n: 'Umowy z hurtowniami', d: 'Materiały tańsze o 8%' },
+    ludzie:  { n: 'Zgrana ekipa',        d: 'Lepsi ludzie na start i tempo wszystkich budów +8%' },
+    renoma:  { n: 'Znane nazwisko',      d: 'Renoma +15 na start, klienci płacą o 5% więcej' },
+    kapital: { n: 'Gruby portfel',       d: 'Milion złotych więcej na start' },
+  };
+
+  root.FD = { TRAIT, FXP, IMP, BOSS, CITY, PERK, useCity, MAT, TRADE, STAGE, ORDER, TYPE, MACH, UPG, LEVELS, LVNAME, WEATHER, DIFF, FIRST_M, FIRST_F, LAST, CLIENT_P, CLIENT_B, CLIENT_G, RIVALS, DIST, LAYOUT, POP, MEGA, RING };
 })(typeof window !== 'undefined' ? window : globalThis);

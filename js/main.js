@@ -34,7 +34,7 @@
   }
 
   function play(st) {
-    s = st; playing = true; S3.reset(); UI.bind(s, A); UI.tab = null; UI.plot = null; UI.speed = 1; document.body.classList.remove('title'); ['top', 'dock', 'goal'].forEach((i) => { $(i).hidden = false; }); S3.S.title = false;
+    s = st; window.FD.useCity(s.city); playing = true; S3.reset(); UI.bind(s, A); UI.tab = null; UI.plot = null; UI.speed = 1; document.body.classList.remove('title'); ['top', 'dock', 'goal'].forEach((i) => { $(i).hidden = false; }); S3.S.title = false;
     const p = s.projects[0]; S3.ctl.gd = 120; S3.ctl.gp = 0.7; S3.ctl.gyaw = 0.5; S3.ctl.yaw = 0.5; S3.ctl.gx = p ? S3.PLOT[p.plot].x : -20; S3.ctl.gz = p ? S3.PLOT[p.plot].z : 5; saveD = s.day; UI.refresh();
   }
   // nowa gra albo scenariusz; zajęte miejsce zapisu trzeba potwierdzić
@@ -87,6 +87,31 @@
     land(v) { if (say(Sim.buyLand(s, +v))) Sfx.ok(); }, sellland(v) { if (say(Sim.sellLand(s, +v))) Sfx.cash(); },
     zone() { const D = window.FD.DIST[s.distOpen]; if (!D) return; UI.dialog({ t: 'Uzbroić teren?', esc: 0, h: `<p>Firma zapłaci ${UI.zl(D.cost)} za drogi i kanalizację, a rada miasta od razu otworzy dzielnicę ${D.n}. Grunty tam kupisz potem o 30% taniej.</p>`, o: [['Jeszcze nie', null, 'go'], ['Płacę', () => { const r = Sim.zone(s); if (say(r)) Sfx.done(); }]] }); },
     free() { UI.showFree = !UI.showFree; },
+    foretab() { UI.tab = 'ekipa'; UI.sub = 'bryg'; UI.plot = null; },
+    forehire(v) { if (say(Sim.hireFore(s, +v))) Sfx.ok(); },
+    forefire(v) { const f = s.fore.find((x) => x.id === +v); if (f) UI.dialog({ t: 'Zwolnić brygadzistę?', esc: 0, h: `<p>${UI.esc(f.n)} ma poziom ${f.lvl}. Odprawa to ${UI.zl(f.wage * 10)}.</p>`, o: [['Zostaje w firmie', null, 'go'], ['Zwolnij', () => { Sim.fireFore(s, f.id); }, 'red']] }); },
+    imp(v) { const [i, k] = v.split(':'); if (say(Sim.improve(s, +i, k))) { Sfx.ok(); S3.confetti(+i, 6); } },
+    impall() { if (say(Sim.improveAll(s))) Sfx.done(); },
+    // nowe miasto: wybór miasta, potem bonusu, potem potwierdzenie; obecna gra zostaje w swoim zapisie
+    move() {
+      const F = window.FD, ids = Object.keys(F.CITY).filter((k) => k !== s.city); s.seenMove = 1;
+      if (!Sim.canMove(s)) { say('Nowe miasto odblokujesz po zbudowaniu wieżowca albo na poziomie 7.'); return; }
+      UI.dialog({ t: 'Dokąd teraz?', esc: ids.length, h: ids.map((k) => { const C = F.CITY[k]; return `<div class="scn"><h3>${C.n} <span class="mut">${C.t[0].toLowerCase() + C.t.slice(1)}</span></h3><p>${C.d}</p><ul class="perks">${C.plus.map((x) => `<li>${x}</li>`).join('')}${C.minus.map((x) => `<li class="mi">${x}</li>`).join('')}</ul></div>`; }).join(''), o: ids.map((k) => ['Wybieram: ' + F.CITY[k].n, () => { A.move2(k); }]).concat([['Zostaję tutaj', null, 'go']]) });
+    },
+    move2(city) {
+      const F = window.FD, ks = Object.keys(F.PERK);
+      UI.dialog({ t: 'Wybierz stały bonus', esc: ks.length, h: `<p>Doświadczenie z poprzedniego miasta zostaje z firmą na zawsze. Przy każdej kolejnej przeprowadzce dobierzesz następny bonus.</p>`, o: ks.map((k) => [`${F.PERK[k].n}<small>${F.PERK[k].d}${s.perks[k] ? ', masz już ×' + s.perks[k] : ''}</small>`, () => { A.move3(city, k); }]).concat([['Wróć do gry', null, 'go']]) });
+    },
+    move3(city, pk) {
+      const F = window.FD, cur = s.slot || 0, fr = KEYS.findIndex((k, i) => i !== cur && !read(i)), to = fr < 0 ? cur : fr, old = s;
+      const go = () => {
+        save(); const n = Sim.moveTo(old, city, pk, (Date.now() ^ (Math.random() * 1e9)) | 0); if (!n) return; n.slot = to; Sim.drain(); play(n); save(); UI.tab = 'zlecenia'; UI.refresh(); Sfx.done();
+        const C = F.CITY[city]; UI.dialog({ t: 'Witaj: ' + C.n, esc: 0, h: `<p>${C.d}</p><p>Firma zaczyna na poziomie ${n.level}, bo jej nazwisko już coś znaczy. Bonus: <b>${F.PERK[pk].n}</b>.</p>`, o: [['Do roboty', null, 'go']] });
+      };
+      window.FD.useCity(old.city);
+      UI.dialog({ t: 'Przeprowadzka: ' + F.CITY[city].n, esc: 0, h: fr < 0 ? `<p><b>Wszystkie miejsca zapisu są zajęte.</b> Nowa gra zastąpi obecną w miejscu ${cur + 1}, a ${F.CITY[old.city].n} zniknie.</p><p>Najpierw zapisz obecną grę do pliku albo usuń inny zapis na ekranie startowym.</p>` : `<p>Nowa gra trafi do miejsca zapisu ${to + 1}. ${F.CITY[old.city].n} zostaje w miejscu ${cur + 1} i możesz tam wrócić, kiedy chcesz.</p>`,
+        o: [['Jeszcze nie', null, 'go']].concat(fr < 0 ? [['Zapisz obecną grę do pliku', () => { A.exportf(); }]] : [], [[fr < 0 ? 'Zastąp i jedź' : 'Jedziemy', go, fr < 0 ? 'red' : '']]) });
+    },
     hirebot() { s.auto.hire = !s.auto.hire; }, mech() { s.auto.serw = !s.auto.serw; },
     reno(v) { if (say(Sim.renovate(s, +v))) Sfx.ok(); },
     photo() { if (S3.S.walk) A.walkoff(); UI.tab = null; UI.plot = null; document.body.classList.add('photo'); $('photobar').hidden = false; },
@@ -110,7 +135,9 @@
       }
       if (e.t === 'site' && e.plot !== undefined && UI.plot === e.plot) UI.plot = null;
       if (e.t === 'event') { const v = Sim.eventView(s); if (v) { Sfx.bell(); if (v.plot >= 0) S3.focus(v.plot); UI.dialog({ t: v.t, h: `<p>${UI.esc(v.x)}</p>${v.where ? `<p class="mut">Dotyczy: ${v.where}</p>` : ''}`, o: v.o.map((x, i) => [x, () => Sim.resolveEvent(s, i)]) }); } }
-      if (e.t === 'win') UI.dialog({ t: 'Najwyżej w mieście', h: `<p>Wieżowiec stoi. ${UI.esc(s.name)} zaczynała od garażu, a dziś widać ją z każdej ulicy.</p><p>Możesz budować dalej i zapełnić całe miasto.</p>`, o: [['Buduję dalej', null, 'go']], esc: 0 });
+      if (e.t === 'win') UI.dialog({ t: 'Najwyżej w mieście', h: `<p>Wieżowiec stoi. ${UI.esc(s.name)} zaczynała od garażu, a dziś widać ją z każdej ulicy.</p><p>Możesz budować dalej i zapełnić całe miasto. Możesz też założyć firmę w nowym mieście: nad morzem, w górach albo na Śląsku. Ta gra zostanie w swoim zapisie.</p>`, o: [['Buduję dalej', null, 'go'], ['Zobacz nowe miasta', () => { A.move(); }]], esc: 0 });
+      if (e.t === 'bet') { if (e.win) { Sfx.done(); } else Sfx.err(); }
+      if (e.t === 'boss') { const B = Sim.boss(s); if (B) { Sfx.bell(); UI.dialog({ t: e.back ? 'Rywal wraca' : 'Masz rywala', esc: 0, h: `<h3 style="font-size:24px">${B.n}</h3><p class="mut">Szefostwo firmy ${UI.esc(s.nem.f)}</p><p>${e.back ? 'Tym razem z zupełnie nową firmą i starymi rachunkami do wyrównania.' : B.d}</p><p>Będzie podbijać ceny działek, które chcesz kupić, i proponować zakłady o to, kto szybciej skończy budowę. Wynik pojedynku znajdziesz w zakładce Firma.</p>`, o: [['Zobaczymy, kto lepszy', null, 'go']] }); } }
       if (e.t === 'scen') {
         const S = Sim.SCEN.find((x) => x.id === s.scen.id);
         if (e.win) { const st = stars(); st[S.id] = Math.max(st[S.id] || 0, e.stars); try { localStorage.setItem(STARS, JSON.stringify(st)); } catch (x) { /* brak pamięci */ } Sfx.done(); S3.confetti(S3.views.findIndex((v) => v && v.site) >= 0 ? S3.views.findIndex((v) => v && v.site) : 0, 20); }
@@ -148,14 +175,19 @@
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const f = A[b.dataset.act]; if (!f) return; Sfx.click(); f(b.dataset.v, b); if (playing) { if (!s.over) Sim.quick(s); events(); UI.refresh(); UI.top(); }
   });
   document.addEventListener('input', (e) => { const t = e.target; if (t.dataset.bid) { UI.bids[t.dataset.bid] = +t.value; UI.refresh(); } });
-  document.addEventListener('change', (e) => { const t = e.target; if (t.dataset.pin) { Sim.pin(s, +t.dataset.pin, t.value); t.blur(); UI.refresh(); } if (t.id === 'owntype') { UI.ownType = t.value; t.blur(); UI.refresh(); } });
+  document.addEventListener('change', (e) => { const t = e.target; if (t.dataset.fore) { Sim.pinFore(s, +t.dataset.fore, t.value); t.blur(); UI.refresh(); } if (t.dataset.pin) { Sim.pin(s, +t.dataset.pin, t.value); t.blur(); UI.refresh(); } if (t.id === 'owntype') { UI.ownType = t.value; t.blur(); UI.refresh(); } });
   addEventListener('keydown', (e) => {
     if (!playing || UI.busy || /INPUT|SELECT/.test((document.activeElement || {}).tagName || '') || e.ctrlKey || e.metaKey) return;
     if (e.code === 'Space') { e.preventDefault(); UI.speed = UI.speed ? 0 : 1; } if (e.key >= '1' && e.key <= '4') UI.speed = [1, 2, 4, 8][e.key - 1]; if (e.code === 'Escape') { if (S3.S.walk) A.walkoff(); else if (document.body.classList.contains('photo')) A.photooff(); else A.close(); UI.refresh(); } if (e.code === 'KeyM' && !S3.S.walk) { A.tab('miasto'); UI.refresh(); } if (e.code === 'KeyN') { UI.miniOn = !UI.miniOn; try { localStorage.setItem('fundament-mapa', UI.miniOn ? '1' : '0'); } catch (x) { /* brak */ } } if (e.code === 'KeyP') { if (document.body.classList.contains('photo')) A.photooff(); else A.photo(); UI.refresh(); }
   });
   const fw = $('fwd'); fw.addEventListener('pointerdown', () => { S3.S.pad = 1; }); ['pointerup', 'pointerleave', 'pointercancel'].forEach((n) => fw.addEventListener(n, () => { S3.S.pad = 0; }));
   $('sform').addEventListener('submit', (e) => { e.preventDefault(); fresh(); });
-  function load(i) { const j = read(i); if (!j) return; j.slot = i; play(j); Sim.quick(s); if (j.event) { const v = Sim.eventView(s); if (v) UI.dialog({ t: v.t, h: `<p>${UI.esc(v.x)}</p>`, o: v.o.map((x, k) => [x, () => Sim.resolveEvent(s, k)]) }); } }
+  function load(i) { const j = read(i); if (!j) return; j.slot = i; play(j); Sim.quick(s); news(); if (j.event) { const v = Sim.eventView(s); if (v) UI.dialog({ t: v.t, h: `<p>${UI.esc(v.x)}</p>`, o: v.o.map((x, k) => [x, () => Sim.resolveEvent(s, k)]) }); } }
+  // jednorazowo po aktualizacji: co nowego w starszym zapisie
+  function news() {
+    if (!s.news) return; delete s.news;
+    UI.dialog({ t: 'Nowości w grze', esc: 0, h: `<ul><li><b>Wyzwania:</b> co miesiąc trzy zadania z nagrodami, widoczne w karcie celu.</li><li><b>Brygadziści:</b> ludzie z charakterem w zakładce Ekipa.</li><li><b>Ulepszenia:</b> kliknij własny budynek albo ulepsz wszystkie naraz w zakładce Miasto.</li><li><b>Rywal:</b> podbija ceny działek i proponuje zakłady.</li><li><b>Nowe miasta:</b> morze, góry i Śląsk. ${Sim.canMove(s) ? 'Możesz jechać już teraz, z zakładki Firma.' : 'Odblokujesz je po zbudowaniu wieżowca.'}</li></ul>`, o: [['Gramy', null, 'go']] });
+  }
   $('slots').addEventListener('click', (e) => {
     const l = e.target.closest('[data-load]'); if (l) { Sfx.click(); load(+l.dataset.load); return; }
     const d = e.target.closest('[data-delslot]'); if (d) { const i = +d.dataset.delslot, j = read(i); UI.dialog({ t: 'Usunąć zapis?', esc: 0, h: `<p>Gra „${UI.esc(j ? j.name : '')}” z miejsca ${i + 1} zniknie na zawsze.</p>`, o: [['Zostaw', null, 'go'], ['Usuń', () => { wipe(i); titleSlots(); }, 'red']] }); }
@@ -168,7 +200,7 @@
     r.onload = () => {
       let j = null; try { j = JSON.parse(r.result); } catch (x) { /* zły plik */ }
       if (!valid(j)) { UI.dialog({ t: 'To nie jest zapis gry', esc: 0, h: '<p>Wybierz plik pobrany z menu gry: „Zapisz do pliku”.</p>', o: [['Dobrze', null, 'go']] }); return; }
-      const go = () => { Sim.migrate(j); j.slot = slot; play(j); save(); UI.toast('Wczytano grę „' + j.name + '” do miejsca ' + (slot + 1) + '.', 'ok'); };
+      const go = () => { Sim.migrate(j); j.slot = slot; play(j); save(); news(); UI.toast('Wczytano grę „' + j.name + '” do miejsca ' + (slot + 1) + '.', 'ok'); };
       if (read(slot)) UI.dialog({ t: 'Nadpisać zapis?', esc: 0, h: `<p>Plik trafi do miejsca ${slot + 1}, gdzie jest już inna gra.</p>`, o: [['Wróć', null, 'go'], ['Wczytaj', go, 'red']] }); else go();
     };
     r.readAsText(f);
@@ -176,7 +208,7 @@
   // lista zapisów i wybór miejsca na ekranie startowym
   function titleSlots() {
     const js = KEYS.map((k, i) => read(i));
-    $('slots').innerHTML = js.map((j, i) => (j ? `<div class="slot"><button type="button" class="b go" data-load="${i}">Kontynuuj: ${UI.esc(j.name)}</button><button type="button" class="b x" data-delslot="${i}" aria-label="Usuń zapis ${i + 1}">×</button><small>Miejsce ${i + 1}, poziom ${j.level}, ${Sim.dateOf(j.day).toLocaleDateString('pl-PL', { month: 'short', year: 'numeric', timeZone: 'UTC' })}, ${UI.zl(j.cash)}${j.scen ? ', scenariusz' : ''}</small></div>` : '')).join('');
+    $('slots').innerHTML = js.map((j, i) => (j ? `<div class="slot"><button type="button" class="b go" data-load="${i}">Kontynuuj: ${UI.esc(j.name)}</button><button type="button" class="b x" data-delslot="${i}" aria-label="Usuń zapis ${i + 1}">×</button><small>Miejsce ${i + 1}, ${Sim.cityOf(j).n}, poziom ${j.level}, ${Sim.dateOf(j.day).toLocaleDateString('pl-PL', { month: 'short', year: 'numeric', timeZone: 'UTC' })}, ${UI.zl(j.cash)}${j.scen ? ', scenariusz' : ''}</small></div>` : '')).join('');
     $('slotpick').innerHTML = js.map((j, i) => `<button type="button" data-slotpick="${i}" aria-pressed="${i === slot}">${i + 1}<small>${j ? 'zajęte' : 'wolne'}</small></button>`).join('');
   }
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
