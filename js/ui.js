@@ -180,7 +180,7 @@
       }
       const wages = s.workers.reduce((a, w) => a + w.wage, 0), mor = s.workers.reduce((a, w) => a + w.morale, 0) / (s.workers.length || 1);
       h += `<div class="card"><dl style="margin:0"><dt>Płace dziennie</dt><dd>${zl(wages * (s.overtime ? 1.45 : 1))}</dd><dt>Średnie morale</dt><dd class="${mor < 40 ? 'bad' : ''}">${num(mor)}/100</dd></dl><div class="bt">${btn('bonus', 0, 'Wypłać premię (' + zl(s.workers.length * 350) + ')', 'sm', s.bonusDay > s.day)}</div></div>
-      <button class="tg" data-act="hirebot" aria-pressed="${!!s.auto.hire}"><span><b>Kierownik kadr</b><small>Sam zatrudnia fachowców, których brakuje na budowach</small></span></button>
+      <button class="tg" data-act="hirebot" aria-pressed="${!!s.auto.hire}"><span><b>Kierownik kadr</b><small>Sam zatrudnia fachowców i brygadzistów, których brakuje na budowach</small></span></button>
       <button class="tg" data-act="over" aria-pressed="${s.overtime}"><span><b>Nadgodziny</b><small>Tempo +28%, płace +45%, morale i bezpieczeństwo spadają</small></span></button>`;
       const opt = s.projects.map((p) => [p.id, TYPE[p.type].n + ' (dz. ' + (p.plot + 1) + ')']);
       return h + s.workers.slice().sort((a, b) => Object.keys(TRADE).indexOf(a.trade) - Object.keys(TRADE).indexOf(b.trade) || b.skill - a.skill).map((w) => `<div class="card wk">${hat(w.trade)}<div><b>${esc(w.n)}</b><div class="mut">${TRADE[w.trade].n}, ${zl(w.wage)}/dzień</div></div>${btn('fire', w.id, 'Zwolnij', 'sm')}<div class="ft">${sk(w)}<span class="mut ${w.morale < 35 ? 'bad' : ''}">morale ${num(w.morale)}</span>${w.sick ? `<span class="tag">Zwolnienie ${dni(Math.ceil(w.sick))}</span>` : ''}<select id="w${w.id}" data-pin="${w.id}" aria-label="Przydział: ${esc(w.n)}"><option value="auto"${w.pin ? '' : ' selected'}>Automatycznie${!w.pin && w.site ? ': ' + (opt.find((o) => o[0] === w.site) || ['', '?'])[1] : !w.pin ? ': wolny' : ''}</option>${opt.map((o) => `<option value="${o[0]}"${w.pin && w.site === o[0] ? ' selected' : ''}>Tylko ${o[1]}</option>`).join('')}</select></div></div>`).join('');
@@ -263,7 +263,7 @@
     if (free > 0 && s.offers.some((o) => !o.tender) && (idle >= 3 || !s.projects.length)) t.push([idle ? idle + ' os. czeka bez pracy. Weź nowe zlecenie.' : 'Masz miejsce na nową budowę.', 'tab', 'zlecenia']);
     const br = !s.auto.serw && s.mach.find((m) => m.cond < 45); if (br) t.push([MACH[br.k].n + ' jest zużyta. Zrób serwis albo włącz mechanika.', 'tab', 'sprzet']);
     if (s.workers.length && s.workers.reduce((a, w) => a + w.morale, 0) / s.workers.length < 40) t.push(['Morale ekipy spada. Pomoże premia albo mniej nadgodzin.', 'tab', 'ekipa']);
-    if (Sim.maxFore(s) > s.fore.length && s.fcand.length && s.projects.length && s.cash > 120000) t.push(['Masz wolne miejsce dla brygadzisty. Kandydaci czekają.', 'foretab', 0]);
+    if (!s.auto.hire && Sim.maxFore(s) > s.fore.length && s.fcand.length && s.projects.length && s.cash > 120000) t.push(['Masz wolne miejsce dla brygadzisty. Kandydaci czekają.', 'foretab', 0]);
     if (s.won && Sim.canMove(s) && !s.seenMove) t.push(['Możesz założyć firmę w nowym mieście.', 'move', 0]);
     const rn = s.plots.find((p) => p.own && p.st === 'built' && p.q < 76 && s.cash > Sim.renoCost(s, p) * 5); if (rn) t.push([TYPE[rn.type].n + ' prosi o remont. Czynsz wzrośnie.', 'plot', rn.id]);
     if (s.level >= 2 && !s.plots.some((p) => p.own || p.land) && s.cash > 900000) t.push(['Masz wolną gotówkę. Postaw dom na wynajem na wolnej działce.', 'tab', 'miasto']);

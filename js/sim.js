@@ -676,6 +676,14 @@
   }
 
   // ---------- pomocnicy: kierownik kadr i mechanik ----------
+  // brygadzista: gdy jest wolne miejsce i budowa bez prowadzącego; najpierw najwyższy poziom, bez powtarzania cech
+  function autoFore(s) {
+    if (!s.auto.hire || s.fore.length >= maxFore(s) || !s.fcand.length || s.projects.filter((p) => !p.pause).length <= s.fore.length) return;
+    const wages = s.workers.reduce((a, w) => a + w.wage, 0) + s.fore.reduce((a, f) => a + f.wage, 0);
+    const c = s.fcand.slice().sort((a, b) => s.fore.some((f) => f.tr === a.tr) - s.fore.some((f) => f.tr === b.tr) || b.lvl - a.lvl || a.id - b.id)[0];
+    if (s.cash < (wages + c.wage) * 20 + 40000) return;
+    hireFore(s, c.id);
+  }
   function autoCrew(s) {
     if (!s.auto.hire || s.workers.length >= maxWorkers(s) || !s.cands.length) return;
     const wages = s.workers.reduce((a, w) => a + w.wage, 0);
@@ -1631,7 +1639,7 @@
     s.hist.push({ d, c: Math.round(s.cash) }); if (s.hist.length > 400) s.hist.shift();
     dispatch(s);
     autoBuy(s);
-    autoCrew(s); autoService(s);
+    autoCrew(s); autoFore(s); autoService(s);
     checkGoals(s); checkChal(s); checkBadges(s); checkScen(s);
     emit('day', { d });
   }
