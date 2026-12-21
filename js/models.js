@@ -834,7 +834,7 @@
   const cache = {};
   function building(type, seed) {
     const key = type + '|' + seed + '|' + (window.FD ? window.FD.cityName : ''); if (cache[key]) return cache[key];
-    const b = new B(seed), d = AS && AS['b_' + type] ? fromBlender(b, 'b_' + type, seed) : MAKE[type](b); const r = { type, steps: b.steps.filter((s) => !s.s.empty || !s.g.empty), signs: b.signs, W: d.W, D: d.D, H: d.H, cx: d.cx || 0, deep: { garaz: 0.9, dom: 1.2, willa: 1.3, pawilon: 1.1, hala: 1.2, kamienica: 2, szkola: 1.6, blok: 2, szpital: 2.4, biurowiec: 2.6, wiezowiec: 3, przedszkole: 1.1, stacja: 1, remiza: 1.4, hotel: 2, market: 1.2, parking: 1.5, apartamentowiec: 2.4, galeria: 2.4, kampus: 2.8, rezydencja: 2.6, drapacz: 3.4 }[type] || 0 };
+    const b = new B(seed), d = AS && AS['b_' + type] ? fromBlender(b, 'b_' + type, seed) : MAKE[type](b); const r = { type, steps: b.steps.filter((s) => !s.s.empty || !s.g.empty), signs: b.signs, W: d.W, D: d.D, H: d.H, cx: d.cx || 0, deep: { garaz: 0.9, dom: 1.2, willa: 1.3, pawilon: 1.1, hala: 1.2, kamienica: 2, szkola: 1.6, blok: 2, szpital: 2.4, biurowiec: 2.6, wiezowiec: 3, przedszkole: 1.1, stacja: 1, remiza: 1.4, hotel: 2, market: 1.2, parking: 1.5, apartamentowiec: 2.4, galeria: 2.4, kampus: 2.8, rezydencja: 2.6, drapacz: 3.4, szeregowiec: 1.2, restauracja: 1.1, komisariat: 1.4, kosciol: 1.6, salon: 1.2, kino: 1.6, basen: 2, muzeum: 2, panorama: 3.2, finanse: 3.6 }[type] || 0 };
     const ks = Object.keys(cache); if (ks.length > 14) delete cache[ks[0]];
     return (cache[key] = r);
   }

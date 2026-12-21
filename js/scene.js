@@ -18,7 +18,8 @@
 
   let R3, scene, cam, sun, hemi, sky, grass, dirt, state, canvas, clouds, rain, snow, crownMat, lampMat, poolMat, hover, puffs;
   const views = [], cars = [], peds = [], dg = [], S = { bx: 170, bz: 130, dn: 0, t: 0.27, mode: 'auto', inset: 0, insetB: 0, walk: false, title: true, onPick: null, onHover: null, q: 1 };
-  const ctl = { x: -20, z: 5, d: 125, yaw: 0.55, pitch: 0.72, gx: -20, gz: 5, gd: 125, gyaw: 0.55, gp: 0.72, keys: {} };
+  const DMAX = 420, YMAX = 175; // najdalszy odjazd i najwyższe podniesienie kamery
+  const ctl = { x: -20, z: 5, y: 0, gy: 0, d: 125, yaw: 0.55, pitch: 0.72, gx: -20, gz: 5, gd: 125, gyaw: 0.55, gp: 0.72, keys: {} };
   const decor = []; // drzewa poza miastem, żeby dało się je schować tam, gdzie jest woda
   const wk = { x: 0, z: 0, y: 1.75, gy: 1.75, yaw: 0, pitch: 0 };
 
@@ -281,7 +282,7 @@
     U.night.value = smooth(n, 0.25, 0.9); U.snow.value = L.snow; glass.envMapIntensity = lerp(1.15, 0.12, n) * (1 - L.gloom * 0.3); if (seaMat) seaMat.envMapIntensity = glass.envMapIntensity * 0.75; lampMat.color.set('#cfd2d2').lerp(new T.Color('#ffdca0').multiplyScalar(1.6), U.night.value); poolMat.opacity = U.night.value * 0.5; S.pool.visible = poolMat.opacity > 0.01;
     const mo = state ? Sim.dateOf(state.day).getUTCMonth() : 4, cr = mo >= 8 && mo <= 10 ? '#ffc07a' : mo === 11 || mo <= 1 ? '#b9a99a' : mo <= 3 ? '#e6ff9e' : '#ffffff'; crownMat.color.lerp(new T.Color(cr), Math.min(1, dt));
     grass.color.copy(S.tint).lerp(new T.Color('#f4e2b8'), mo >= 9 || mo <= 1 ? 0.5 : 0);
-    clouds.children.forEach((c) => { c.position.x += dt * c.userData.v; if (c.position.x > 950) c.position.x = -950; }); clouds.children[0].material.emissiveIntensity = 0.5 * (1 - n * 0.93) * (1 - L.gloom * 0.5); clouds.children[0].material.color.copy(L.hor).lerp(new T.Color('#ffffff'), 0.7 * (1 - n)).multiplyScalar(1 - L.gloom * 0.3 - n * 0.35);
+    clouds.children.forEach((c) => { c.position.x += dt * c.userData.v; if (c.position.x > 950) c.position.x = -950; c.visible = c.position.distanceToSquared(cam.position) > 230 * 230; }); { const far = S.walk ? 0 : Math.max(0, ctl.d - 200) + ctl.y * 0.6; scene.fog.near = 260 + far; scene.fog.far = 760 + far * 1.2; } clouds.children[0].material.emissiveIntensity = 0.5 * (1 - n * 0.93) * (1 - L.gloom * 0.5); clouds.children[0].material.color.copy(L.hor).lerp(new T.Color('#ffffff'), 0.7 * (1 - n)).multiplyScalar(1 - L.gloom * 0.3 - n * 0.35);
     HU.h.value.copy(L.hor); HU.l.value.copy(L.c).lerp(L.h, 0.45).multiplyScalar(lerp(1.05, 0.16, n) * (1 - L.gloom * 0.35)); HU.k.value = lerp(0.34, 0.5, L.gloom);
     const tx = S.walk ? wk.x : ctl.x, tz = S.walk ? wk.z : ctl.z, ext = S.walk ? 45 : clamp(ctl.d * 0.8, 45, 150), c = sun.shadow.camera;
     if (Math.abs(c.right - ext) > 4) { c.left = c.bottom = -ext; c.right = c.top = ext; c.updateProjectionMatrix(); }
@@ -324,7 +325,7 @@
   const withFore = (p, L) => (!p.firm && Sim.foreAt(state, p) ? [{ fore: 1, trade: 'fore' }].concat(L) : L);
 
   // ---------- plac budowy ----------
-  const FH = { willa: 3.1, kamienica: 3.4, szkola: 3.5, blok: 2.95, szpital: 3.4, biurowiec: 3.6, wiezowiec: 3.6, remiza: 3.9, hotel: 3.2, parking: 3, apartamentowiec: 3.1, galeria: 5, kampus: 3.6, rezydencja: 3.1, drapacz: 3.5 };
+  const FH = { willa: 3.1, kamienica: 3.4, szkola: 3.5, blok: 2.95, szpital: 3.4, biurowiec: 3.6, wiezowiec: 3.6, remiza: 3.9, hotel: 3.2, parking: 3, apartamentowiec: 3.1, galeria: 5, kampus: 3.6, rezydencja: 3.1, drapacz: 3.5, szeregowiec: 2.95, komisariat: 3.5, kino: 4.4, muzeum: 4.4, panorama: 3.1, finanse: 3.5 };
   class Site {
     constructor(p) {
       this.p = p; this.o = grp(scene); const q = PLOT[p.plot]; this.o.position.set(q.x, 0, q.z); this.o.rotation.y = q.ry;
@@ -358,7 +359,7 @@
       this.drop = this.drop.filter((d) => { d.t = Math.min(1, d.t + dt * 2.6); const e = 1 - d.t; d.g.position.y = 2.4 * e * e * e; if (d.t >= 1) { puff(this.o, (this.R() - 0.5) * this.b.W, 0.4, this.b.D / 2, 3); return false; } return true; });
       // rekwizyty etapu
       const sg = cur; if (sg !== this.ps) { this.ps = sg; if (this.pl) dispose(this.pl); this.pl = M.pile(cur, TYPE[p.type].cap > 10); if (this.pl) this.o.add(this.pl); }
-      const wy = this.stage('wyk').done, sc = TYPE[p.type].scaffold && wy > 0.005 && wy < 0.8; if (sc && !this.sc) { const h = { kamienica: 14, szkola: 11, blok: 21, szpital: 20.5, dom: 4.4, willa: 6.4, przedszkole: 4.4, hotel: 20 }[p.type]; this.sc = M.scaffold(this.b.W, this.b.D, h); this.sc.position.x = this.b.cx; this.o.add(this.sc); } else if (!sc && this.sc) { dispose(this.sc); this.sc = null; }
+      const wy = this.stage('wyk').done, sc = TYPE[p.type].scaffold && wy > 0.005 && wy < 0.8; if (sc && !this.sc) { const h = { kamienica: 14, szkola: 11, blok: 21, szpital: 20.5, dom: 4.4, willa: 6.4, przedszkole: 4.4, hotel: 20, szeregowiec: 7, restauracja: 4.6, komisariat: 8, kosciol: 8, muzeum: 10 }[p.type]; this.sc = M.scaffold(this.b.W, this.b.D, h); this.sc.position.x = this.b.cx; this.o.add(this.sc); } else if (!sc && this.sc) { dispose(this.sc); this.sc = null; }
       if (wy > 0.82 && this.props) { dispose(this.props); this.props = null; if (this.pl) { dispose(this.pl); this.pl = null; } this.full.material = grass; }
       // sprzęt
       const want = { koparka: 0, pompa: 0, zuraw: 0 }; (p.machs || []).forEach((k) => { if (k in want) want[k] = 1; });
@@ -448,7 +449,7 @@
     const LH = [-105, 105, -35, 35, -105, 105, -175, 175, 105, -105, 35], LV = [-70, 70, 0, -140, 70, -70, 140, 0, 210, -210, 70];
     for (let i = 0; i < 22; i++) { const h = i % 2 === 0, dir = R() < 0.5 ? 1 : -1, o = M.carMesh(C[i % 7]); scene.add(o); const line = h ? LH[(i / 2) | 0] : LV[(i / 2) | 0], lim = (h ? HL(line) : VL(line)) - 6; cars.push({ o, h, dir, line, lim: Math.min(330, lim), u: (R() - 0.5) * 2 * Math.min(330, lim), v: 9 + R() * 4, s: 8, len: 4.4 }); }
     if (M.has('autobus')) [[105, 1], [-70, -1]].forEach(([line, dir], k) => { const o = M.bus(); scene.add(o); cars.push({ o, h: !k, dir, line, lim: 330, u: k * 120 - 60, v: 8.5, s: 8, len: 12.2 }); });
-    for (let i = 0; i < 12; i++) { const o = M.person(['#7d5aa6', '#2f6b4c', '#c8476a', '#3a5f8c', '#d8c48f'][i % 5], ['#4a2f20', '#d9b26a', '#1d1d1f'][i % 3], true); scene.add(o); const [x, z] = bc(i % 4, i % 3); peds.push({ o, x, z, u: R() * 232, d: i % 2 ? 1 : -1, ph: i }); }
+    if (!Life.init({ scene, PLOT, views, S, ctl, wk, cars, emitP, HZ, HL, get cam() { return cam; } })) for (let i = 0; i < 12; i++) { const o = M.person(['#7d5aa6', '#2f6b4c', '#c8476a', '#3a5f8c', '#d8c48f'][i % 5], ['#4a2f20', '#d9b26a', '#1d1d1f'][i % 3], true); scene.add(o); const [x, z] = bc(i % 4, i % 3); peds.push({ o, x, z, u: R() * 232, d: i % 2 ? 1 : -1, ph: i }); }
   }
   function delivery(plot) {
     const line = plot < 0 ? 35 : PLOT[plot].road, stop = plot < 0 ? BASE.x + 8 : PLOT[plot].x, q = cars.filter((c) => c.truck); if (q.length > 5) return;
@@ -481,10 +482,10 @@
           const q = PLOT[i]; v.o = grp(scene); v.o.position.set(q.x, 0, q.z); v.o.rotation.y = q.ry;
           if (pl.mega) {
             const pz = flatShape(118, 104, [], grass); pz.position.y = -0.03; v.o.add(pz);
-            if (pl.st === 'built') { const b = M.asset(pl.type, { lit: 0.6 }); v.o.add(b); v.h = new T.Box3().setFromObject(b).max.y; }
+            if (pl.st === 'built') { const b = M.asset(pl.type, { lit: 0.6 }); v.o.add(b); v.b = b; v.h = new T.Box3().setFromObject(b).max.y; }
             else { const g = new G(); [[-57, -50], [57, -50], [-57, 50], [57, 50]].forEach(([x, z]) => { g.box(x, 0, z, 0.25, 1.4, 0.25, '#d4213d'); }); g.box(13.4, 0, 50.4, 0.15, 4.6, 0.15, '#8d9194'); g.box(18.6, 0, 50.4, 0.15, 4.6, 0.15, '#8d9194'); v.o.add(g.mesh()); const t = M.sign('TEREN INWESTYCYJNY MIASTA\n' + TYPE[pl.mega].n, 5.2, 2.2, '#f2f0ea', '#17181a'); t.position.set(16, 3.3, 50.5); v.o.add(t); v.h = 5; }
           } else v.o.add(flatShape(28, 28, [], grass));
-          if (pl.mega) { /* gotowe */ } else if (pl.st === 'built') { const b = M.finished(pl.type, pl.vr); v.o.add(b); v.h = b.userData.H; if (pl.imp) v.o.add(extras(b, pl, q.ry)); } else if (pl.st === 'ruin') v.o.add(M.finished('ruin', pl.vr || 1));
+          if (pl.mega) { /* gotowe */ } else if (pl.st === 'built') { const b = M.finished(pl.type, pl.vr); v.o.add(b); v.b = b; v.h = b.userData.H; if (pl.imp) v.o.add(extras(b, pl, q.ry)); } else if (pl.st === 'ruin') v.o.add(M.finished('ruin', pl.vr || 1));
           else { const R = rng(i + 3), L = []; for (let k = 0; k < 8; k++) L.push(['krzak', -12 + R() * 24, 0, -12 + R() * 22, R() * 6, 0.6 + R() * 0.7]); L.push(['tabliczka', 10.8, 0, 12]); if (R() < 0.6) L.push([R() < 0.5 ? 'drzewo_a' : 'drzewo_b', -10 + R() * 4, 0, -9, R() * 6, 1 + R() * 0.5]); if (R() < 0.35) L.push(['glaz', 6 + R() * 5, 0, -8 + R() * 6, R() * 6, 0.5]); v.o.add(M.kit(L)); const t = pl.land ? M.sign('TWOJA DZIAŁKA', 2.8, 0.9, '#1f8f6a', '#ffffff') : M.sign('DZIAŁKA ' + (i + 1), 2.8, 0.9, '#f2f0ea', '#17181a'); t.position.set(10.8, 1.6, 12.04); v.o.add(t); }
         }
       }
@@ -494,7 +495,7 @@
     views.length = Math.min(views.length, s.plots.length);
     buildHQ(s);
   }
-  function reset() { S.dn = 0; views.forEach((v) => { if (v.site) v.site.kill(); else dispose(v.o); }); views.length = 0; hqSig = ''; for (let i = cars.length - 1; i >= 0; i--) if (cars[i].truck) { dispose(cars[i].o); cars.splice(i, 1); } }
+  function reset() { S.dn = 0; Life.reset(); views.forEach((v) => { if (v.site) v.site.kill(); else dispose(v.o); }); views.length = 0; hqSig = ''; for (let i = cars.length - 1; i >= 0; i--) if (cars[i].truck) { dispose(cars[i].o); cars.splice(i, 1); } }
 
   // ---------- kamera i sterowanie ----------
   const ray = new T.Raycaster(), box = new T.Box3(), hit = new T.Vector3();
@@ -512,42 +513,45 @@
       const p = pt.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') S.hv = [e.clientX, e.clientY]; return; }
       const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); p.x = e.clientX; p.y = e.clientY; if (S.title) return;
       if (S.walk) { wk.yaw -= dx * 0.0045; wk.pitch = clamp(wk.pitch - dy * 0.0035, -1.2, 1.3); return; }
-      if (pt.size === 2) { const [a, b] = [...pt.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(a.y - b.y, a.x - b.x); if (pinch) { ctl.gd = clamp(ctl.gd * pinch / d, 22, 260); let q = an - pang; if (Math.abs(q) < 1) ctl.gyaw += q; ctl.gp = clamp(ctl.gp + dy * 0.0015, 0.16, 1.45); } pinch = d; pang = an; return; }
+      if (pt.size === 2) { const [a, b] = [...pt.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(a.y - b.y, a.x - b.x); if (pinch) { ctl.gd = clamp(ctl.gd * pinch / d, 22, DMAX); let q = an - pang; if (Math.abs(q) < 1) ctl.gyaw += q; ctl.gp = clamp(ctl.gp + dy * 0.0015, 0.16, 1.45); } pinch = d; pang = an; return; }
       if (p.b === 2 || p.b === 1 || e.ctrlKey || e.shiftKey) { ctl.gyaw -= dx * 0.006; ctl.gp = clamp(ctl.gp + dy * 0.005, 0.1, 1.5); } else if (moved > 6) panBy(dx, dy);
     });
     const up = (e) => { const p = pt.get(e.pointerId); if (!p) return; pt.delete(e.pointerId); pinch = 0; if (moved < 8 && p.b === 0 && e.type === 'pointerup' && !S.title && !S.walk && S.onPick) S.onPick(pick(e.clientX, e.clientY)); };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', () => { S.hv = null; });
-    canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (S.title) return; if (S.walk) { climb(e.deltaY < 0 ? 1 : -1); return; } ctl.gd = clamp(ctl.gd * Math.exp(clamp(e.deltaY, -120, 120) * 0.0013), 22, 260); }, { passive: false });
+    canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (S.title) return; if (S.walk) { climb(e.deltaY < 0 ? 1 : -1); return; } if (e.shiftKey || e.altKey) { lift(clamp((e.deltaY || e.deltaX) * -0.12, -14, 14)); return; } ctl.gd = clamp(ctl.gd * Math.exp(clamp(e.deltaY, -120, 120) * 0.0013), 22, DMAX); }, { passive: false });
     const typing = () => { const a = document.activeElement; return a && /INPUT|SELECT|TEXTAREA/.test(a.tagName); };
     addEventListener('keydown', (e) => { if (!typing() && !e.ctrlKey && !e.metaKey && !e.altKey) ctl.keys[e.code] = true; }); addEventListener('keyup', (e) => { ctl.keys[e.code] = false; }); addEventListener('blur', () => { ctl.keys = {}; });
   }
-  const climb = (d) => { wk.gy = clamp(wk.gy + d * 1.75, 1.75, 110); };
+  const climb = (d) => { wk.gy = clamp(wk.gy + d * 1.75, 1.75, 180); };
+  // podnoszenie kamery: patrzymy na wyższe piętra zamiast na ulicę
+  const lift = (d) => { ctl.gy = clamp(ctl.gy + d, 0, YMAX); };
+  const lookH = (h) => (h > 24 ? h * 0.45 : 0);
   function moveCam(dt) {
     const k = ctl.keys, f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + (S.pad || 0), r = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), q = (k.KeyQ ? 1 : 0) - (k.KeyE ? 1 : 0);
     if (S.walk) {
       const v = (k.ShiftLeft || k.ShiftRight ? 13 : 5.5) * dt, s = Math.sin(wk.yaw), c = Math.cos(wk.yaw); wk.x = clamp(wk.x + (-s * f + c * r) * v, -S.bx - 40, S.bx + 40); wk.z = clamp(wk.z + (-c * f - s * r) * v, -S.bz - 40, S.bz + 40); if (q) wk.yaw += q * dt * 1.8; wk.y += (wk.gy - wk.y) * Math.min(1, dt * 5);
       const bob = (f || r) && wk.y < 2 ? Math.sin(performance.now() * 0.011) * 0.045 : 0; cam.position.set(wk.x, wk.y + bob, wk.z); cam.rotation.set(wk.pitch, wk.yaw, 0, 'YXZ'); setCam(0.25, 62); return;
     }
-    if (S.title) { ctl.gyaw += dt * 0.045; } else { if (f || r) panBy(-r * dt * 900, f * dt * 900); if (q) ctl.gyaw += q * dt * 1.5; if (k.KeyR) ctl.gp = clamp(ctl.gp + dt, 0.1, 1.5); if (k.KeyF) ctl.gp = clamp(ctl.gp - dt, 0.1, 1.5); if (k.Equal || k.NumpadAdd) ctl.gd = clamp(ctl.gd * (1 - dt), 22, 260); if (k.Minus || k.NumpadSubtract) ctl.gd = clamp(ctl.gd * (1 + dt), 22, 260); }
+    if (S.title) { ctl.gyaw += dt * 0.045; } else { if (f || r) panBy(-r * dt * 900, f * dt * 900); if (q) ctl.gyaw += q * dt * 1.5; const up = (k.PageUp || k.KeyT ? 1 : 0) - (k.PageDown || k.KeyG ? 1 : 0) + (S.lift || 0); if (up) lift(up * dt * (25 + ctl.gd * 0.2)); if (k.KeyR) ctl.gp = clamp(ctl.gp + dt, 0.1, 1.5); if (k.KeyF) ctl.gp = clamp(ctl.gp - dt, 0.1, 1.5); if (k.Equal || k.NumpadAdd) ctl.gd = clamp(ctl.gd * (1 - dt), 22, DMAX); if (k.Minus || k.NumpadSubtract) ctl.gd = clamp(ctl.gd * (1 + dt), 22, DMAX); }
     if (S.tour && !S.title) {
       // przelot kamery: powolny obrót i co kilka sekund kolejna budowa
       ctl.gyaw += dt * 0.09; S.tourT = (S.tourT || 0) - dt;
       if (S.tourT <= 0 && state) {
         S.tourT = 9; const L = state.projects.map((p) => p.plot), list = L.length ? L : state.plots.filter((p) => p.st === 'built').map((p) => p.id);
-        if (list.length) { S.tourI = ((S.tourI || 0) + 1) % list.length; const i = list[S.tourI], p = PLOT[i]; ctl.gx = p.x; ctl.gz = p.z; ctl.gd = p.r ? 200 : clamp(60 + (views[i] ? views[i].h : 10) * 1.2, 60, 170); ctl.gp = 0.4; }
+        if (list.length) { S.tourI = ((S.tourI || 0) + 1) % list.length; const i = list[S.tourI], p = PLOT[i]; ctl.gx = p.x; ctl.gz = p.z; const h = views[i] ? views[i].h : 10; ctl.gy = lookH(h); ctl.gd = p.r ? clamp(150 + h * 0.8, 200, 300) : clamp(60 + h * 1.4, 60, 290); ctl.gp = 0.4; }
       }
     }
-    const e = 1 - Math.exp(-dt * (S.tour ? 0.7 : 8)); ctl.x += (ctl.gx - ctl.x) * e; ctl.z += (ctl.gz - ctl.z) * e; ctl.d += (ctl.gd - ctl.d) * e; ctl.yaw += (ctl.gyaw - ctl.yaw) * e; ctl.pitch += (ctl.gp - ctl.pitch) * e;
-    const cp = Math.cos(ctl.pitch); cam.position.set(ctl.x + Math.sin(ctl.yaw) * cp * ctl.d, Math.max(1.5, Math.sin(ctl.pitch) * ctl.d + 2), ctl.z + Math.cos(ctl.yaw) * cp * ctl.d); cam.lookAt(ctl.x, 2 + (ctl.ly || 0), ctl.z); setCam(1, 40);
+    const e = 1 - Math.exp(-dt * (S.tour ? 0.7 : 8)); ctl.x += (ctl.gx - ctl.x) * e; ctl.z += (ctl.gz - ctl.z) * e; ctl.y += (ctl.gy - ctl.y) * e; ctl.d += (ctl.gd - ctl.d) * e; ctl.yaw += (ctl.gyaw - ctl.yaw) * e; ctl.pitch += (ctl.gp - ctl.pitch) * e;
+    const cp = Math.cos(ctl.pitch); cam.position.set(ctl.x + Math.sin(ctl.yaw) * cp * ctl.d, Math.max(1.5, Math.sin(ctl.pitch) * ctl.d + 2 + ctl.y), ctl.z + Math.cos(ctl.yaw) * cp * ctl.d); cam.lookAt(ctl.x, 2 + ctl.y + (ctl.ly || 0), ctl.z); setCam(1, 40);
   }
   function setCam(near, fov) { if (cam.near !== near || cam.fov !== fov) { cam.near = near; cam.fov = fov; cam.updateProjectionMatrix(); } }
   function focus(i, d) {
-    if (i && typeof i === 'object') { ctl.gx = clamp(i.x, -S.bx, S.bx); ctl.gz = clamp(i.z, -S.bz, S.bz); ctl.gd = d || 190; ctl.gp = 0.75; return; }
-    const p = i === 'base' ? BASE : PLOT[i]; ctl.gx = p.x; ctl.gz = p.z; const h = i === 'base' ? 10 : views[i] ? views[i].h : 5; ctl.gd = d || (p.r ? clamp(150 + h * 0.6, 160, 250) : clamp(44 + h * 1.15, 52, 170)); ctl.gp = clamp(0.62 - h * 0.002, 0.42, 0.7);
+    if (i && typeof i === 'object') { ctl.gx = clamp(i.x, -S.bx, S.bx); ctl.gz = clamp(i.z, -S.bz, S.bz); ctl.gd = d || 190; ctl.gp = 0.75; ctl.gy = 0; return; }
+    const p = i === 'base' ? BASE : PLOT[i]; ctl.gx = p.x; ctl.gz = p.z; const h = i === 'base' ? 10 : views[i] ? views[i].h : 5; ctl.gy = lookH(h); ctl.gd = d || (p.r ? clamp(150 + h * 0.9, 160, 310) : clamp(44 + h * 1.5, 52, 290)); ctl.gp = clamp(0.62 - h * 0.002, 0.42, 0.7);
     if (i !== 'base') { let g = (p.ry ? Math.PI : 0) + 0.5; const n = Math.round((ctl.gyaw - g) / (2 * Math.PI)); ctl.gyaw = g + n * 2 * Math.PI; }
   }
   function walk(on, i) {
-    S.walk = on; if (on) { const p = i === undefined || i === 'base' || i < 0 ? { x: BASE.x + 8, z: BASE.z + 14, ry: 0 } : PLOT[i]; const f = p.ry ? -1 : 1; wk.x = p.x + (p.x === BASE.x + 8 ? 0 : 6.8 * f); wk.z = p.z + 15.5 * f; wk.yaw = p.ry; if (p.r) { wk.x = p.x + Math.sin(p.ry) * (p.r - 4); wk.z = p.z + Math.cos(p.ry) * (p.r - 4); } wk.pitch = 0.06; wk.y = wk.gy = 1.75; } else { ctl.gx = ctl.x = wk.x; ctl.gz = ctl.z = wk.z; }
+    S.walk = on; ctl.gy = ctl.y = 0; if (on) { const p = i === undefined || i === 'base' || i < 0 ? { x: BASE.x + 8, z: BASE.z + 14, ry: 0 } : PLOT[i]; const f = p.ry ? -1 : 1; wk.x = p.x + (p.x === BASE.x + 8 ? 0 : 6.8 * f); wk.z = p.z + 15.5 * f; wk.yaw = p.ry; if (p.r) { wk.x = p.x + Math.sin(p.ry) * (p.r - 4); wk.z = p.z + Math.cos(p.ry) * (p.r - 4); } wk.pitch = 0.06; wk.y = wk.gy = 1.75; } else { ctl.gx = ctl.x = wk.x; ctl.gz = ctl.z = wk.z; }
   }
   const pv = new T.Vector3();
   function project(i, up) { const o = i && typeof i === 'object', p = o ? i : i === 'base' ? BASE : PLOT[i]; pv.set(p.x, (o ? 0 : views[i] ? views[i].h : 6) + (up || 3), p.z); const d = pv.distanceTo(cam.position); pv.project(cam); return { x: (pv.x + 1) / 2 * canvas.clientWidth, y: (1 - pv.y) / 2 * canvas.clientHeight, ok: pv.z < 1 && Math.abs(pv.x) < 1.05 && Math.abs(pv.y) < 1.05, d }; }
@@ -561,7 +565,7 @@
       vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;uniform vec3 top,hor,sd,sc;void main(){vec3 n=normalize(d);float h=clamp(n.y,0.,1.);vec3 c=mix(hor,top,pow(h,.55));float s=max(dot(n,sd),0.);c+=sc*(pow(s,900.)*3.+pow(s,24.)*.22+pow(s,4.)*.08);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
     const es = new T.Scene(); es.add(sky); const ground = new T.Mesh(new T.CircleGeometry(900, 24), new T.MeshBasicMaterial({ color: '#6c6f62' })); ground.rotation.x = -Math.PI / 2; ground.position.y = -8; es.add(ground); const pm = new T.PMREMGenerator(R3); const tm = R3.toneMapping; R3.toneMapping = T.NoToneMapping; glass.envMap = pm.fromScene(es, 0.02, 1, 2000).texture; R3.toneMapping = tm; scene.add(sky);
     clouds = grp(scene); const cm = new T.MeshLambertMaterial({ color: '#fff', emissive: '#ffffff', emissiveIntensity: 0.5, fog: false, transparent: true, opacity: 0.93 }), CR = rng(77);
-    for (let i = 0; i < 13; i++) { const g = new G(), n = 4 + Math.floor(CR() * 4); for (let k = 0; k < n; k++) g.blob((k - n / 2) * 13 + CR() * 5, CR() * 4, CR() * 12, 9 + CR() * 9 * (1 - Math.abs(k - n / 2) / n), '#ffffff', 0.55, CR); const m = new T.Mesh(g.geo(), cm); const a = CR() * 6.28, d = 620 + CR() * 330; m.position.set(Math.cos(a) * d, 200 + CR() * 110, Math.sin(a) * d); m.userData.v = 1.2 + CR() * 1.5; clouds.add(m); }
+    for (let i = 0; i < 13; i++) { const g = new G(), n = 4 + Math.floor(CR() * 4); for (let k = 0; k < n; k++) g.blob((k - n / 2) * 13 + CR() * 5, CR() * 4, CR() * 12, 9 + CR() * 9 * (1 - Math.abs(k - n / 2) / n), '#ffffff', 0.55, CR); const m = new T.Mesh(g.geo(), cm); const a = CR() * 6.28, d = 620 + CR() * 330; m.position.set(Math.cos(a) * d, 200 + CR() * 110, Math.sin(a) * d); if (Math.abs(m.position.z) < 520) m.position.z = (m.position.z < 0 ? -1 : 1) * (520 + Math.abs(m.position.z) * 0.6); m.userData.v = 1.2 + CR() * 1.5; clouds.add(m); }
     const mkp = (n, w, line) => { const a = [], R = rng(9); for (let i = 0; i < n; i++) { const x = (R() - 0.5) * w, y = R() * 45, z = (R() - 0.5) * w; [0, 45].forEach((o) => { a.push(x, y + o, z); if (line) a.push(x + 0.12, y + o + 1.5, z); }); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a, 3)); return g; };
     rain = new T.LineSegments(mkp(1700, 130, true), new T.LineBasicMaterial({ color: '#c8dbe8', transparent: true, opacity: 0.42, fog: false })); snow = new T.Points(mkp(1500, 130), new T.PointsMaterial({ color: '#ffffff', size: 0.42, transparent: true, opacity: 0.9, map: glow(), depthWrite: false })); [rain, snow].forEach((q) => { q.userData.o = 0; q.visible = false; q.frustumCulled = false; scene.add(q); });
     world(); traffic(); initPuffs();
@@ -659,7 +663,7 @@
   const frame = { n: 0, t: 0 };
   let insNow = 0, insB = 0;
   function render(s, dt, speed) {
-    state = s; S.speed = speed; sync(s, dt); tickTraffic(Math.min(0.05, dt)); tickPuffs(dt); moveCam(dt); light(dt);
+    state = s; S.speed = speed; sync(s, dt); tickTraffic(Math.min(0.05, dt)); tickPuffs(dt); moveCam(dt); light(dt); Life.tick(s, dt);
     insNow += ((S.walk ? 0 : S.inset) - insNow) * Math.min(1, dt * 7); insB += ((S.walk ? 0 : S.insetB) - insB) * Math.min(1, dt * 7); const w = canvas.clientWidth, h = canvas.clientHeight; if (Math.abs(insNow) > 1 || Math.abs(insB) > 1) cam.setViewOffset(w, h, insNow / 2, insB / 2, w, h); else if (cam.view && cam.view.enabled) cam.clearViewOffset();
     cam.updateMatrixWorld();
     if (S.hv && !S.walk && !S.title) { const i = pick(S.hv[0], S.hv[1]); canvas.style.cursor = i === null ? 'grab' : 'pointer'; hover.visible = typeof i === 'number'; if (hover.visible) { hover.position.set(PLOT[i].x, 0.05, PLOT[i].z); hover.scale.setScalar((PLOT[i].r || 14) / 14); } } else { hover.visible = false; canvas.style.cursor = S.walk ? 'move' : 'grab'; }
@@ -675,5 +679,5 @@
   }
   // środek dzielnicy, dla kamery i etykiet
   const distCenter = (d) => { const b = DIST[d].blocks, c = b.map(([q, r]) => bc(q, r)); return { x: c.reduce((a, v) => a + v[0], 0) / c.length, z: c.reduce((a, v) => a + v[1], 0) / c.length, w: Math.max(...c.map((v) => v[0])) - Math.min(...c.map((v) => v[0])) + Math.max(...c.map((v) => v[1])) - Math.min(...c.map((v) => v[1])) }; };
-  window.Scene3D = { setCity, post: PP, init, render, reset, focus, walk, climb, project, delivery, confetti, distCenter, S, ctl, wk, views, PLOT, cars, info: () => R3.info.render, get cam() { return cam; } };
+  window.Scene3D = { setCity, post: PP, init, render, reset, focus, walk, climb, lift, project, delivery, confetti, distCenter, S, ctl, wk, views, PLOT, cars, info: () => R3.info.render, get cam() { return cam; } };
 })();

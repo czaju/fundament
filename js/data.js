@@ -66,6 +66,30 @@
     wiezowiec: { n: 'Wieżowiec', lvl: 6, xp: 1000, cap: 36, floors: 26, crane: true,
       work: [160, 260, 820, 80, 520, 600],
       mat: { fund: { beton: 2200, stal: 260 }, konstr: { beton: 4600, stal: 860, cegla: 300 }, dach: { dach: 90, stal: 60 }, inst: { inst: 1150 }, wyk: { wyk: 980 } } },
+    szeregowiec: { n: 'Domy szeregowe', lvl: 2, xp: 72, cap: 10, floors: 2, scaffold: true,
+      work: [26, 30, 80, 38, 36, 60],
+      mat: { fund: { beton: 105, stal: 8 }, konstr: { cegla: 150, beton: 62, stal: 5 }, dach: { drewno: 34, dach: 40 }, inst: { inst: 36 }, wyk: { wyk: 50 } } },
+    restauracja: { n: 'Restauracja', lvl: 2, xp: 58, cap: 8, floors: 1, scaffold: true,
+      work: [18, 22, 44, 26, 32, 44],
+      mat: { fund: { beton: 78, stal: 6 }, konstr: { cegla: 68, beton: 20, stal: 3 }, dach: { drewno: 20, dach: 26 }, inst: { inst: 32 }, wyk: { wyk: 40 } } },
+    salon: { n: 'Salon samochodowy', lvl: 3, xp: 100, cap: 12, floors: 1,
+      work: [30, 36, 66, 34, 50, 50],
+      mat: { fund: { beton: 190, stal: 14 }, konstr: { stal: 34, beton: 60, cegla: 30 }, dach: { stal: 8, dach: 58 }, inst: { inst: 62 }, wyk: { wyk: 50 } } },
+    komisariat: { n: 'Komisariat policji', lvl: 3, xp: 115, cap: 13, floors: 2, scaffold: true, tender: true,
+      work: [28, 36, 88, 30, 50, 62],
+      mat: { fund: { beton: 160, stal: 13 }, konstr: { cegla: 210, beton: 90, stal: 16 }, dach: { stal: 4, dach: 42 }, inst: { inst: 60 }, wyk: { wyk: 60 } } },
+    kosciol: { n: 'Kościół', lvl: 4, xp: 200, cap: 16, floors: 1, crane: true, scaffold: true,
+      work: [44, 58, 190, 76, 60, 120],
+      mat: { fund: { beton: 240, stal: 20 }, konstr: { cegla: 460, beton: 120, stal: 20 }, dach: { drewno: 60, dach: 72 }, inst: { inst: 70 }, wyk: { wyk: 150 } } },
+    kino: { n: 'Kino', lvl: 4, xp: 195, cap: 17, floors: 2, crane: true,
+      work: [48, 62, 166, 56, 104, 130],
+      mat: { fund: { beton: 320, stal: 28 }, konstr: { beton: 340, stal: 60, cegla: 160 }, dach: { stal: 14, dach: 80 }, inst: { inst: 140 }, wyk: { wyk: 140 } } },
+    basen: { n: 'Aquapark', lvl: 5, xp: 370, cap: 24, floors: 1, crane: true, tender: true,
+      work: [92, 126, 260, 110, 240, 200],
+      mat: { fund: { beton: 720, stal: 66 }, konstr: { beton: 520, stal: 90, drewno: 90 }, dach: { drewno: 40, dach: 130 }, inst: { inst: 380 }, wyk: { wyk: 250 } } },
+    muzeum: { n: 'Muzeum', lvl: 5, xp: 400, cap: 24, floors: 2, crane: true, scaffold: true, tender: true,
+      work: [80, 112, 340, 90, 180, 300],
+      mat: { fund: { beton: 560, stal: 50 }, konstr: { cegla: 560, beton: 620, stal: 80 }, dach: { dach: 110, stal: 24, drewno: 14 }, inst: { inst: 230 }, wyk: { wyk: 390 } } },
     przedszkole: { n: 'Przedszkole', lvl: 2, xp: 52, cap: 8, floors: 1, scaffold: true, tender: true,
       work: [18, 22, 44, 22, 26, 36],
       mat: { fund: { beton: 80, stal: 6 }, konstr: { cegla: 70, beton: 22, stal: 3 }, dach: { drewno: 16, dach: 24 }, inst: { inst: 26 }, wyk: { wyk: 30 } } },
@@ -99,6 +123,12 @@
     drapacz: { n: 'Drapacz chmur', lvl: 9, xp: 2600, cap: 44, floors: 40, crane: true,
       work: [260, 420, 1300, 120, 820, 940],
       mat: { fund: { beton: 3600, stal: 420 }, konstr: { beton: 7600, stal: 1500, cegla: 400 }, dach: { dach: 120, stal: 120 }, inst: { inst: 1800 }, wyk: { wyk: 1550 } } },
+    panorama: { n: 'Wieża Panorama', lvl: 11, xp: 3400, cap: 48, floors: 34, crane: true,
+      work: [280, 440, 1450, 130, 900, 1150],
+      mat: { fund: { beton: 3800, stal: 420 }, konstr: { beton: 7400, stal: 1200, cegla: 1200 }, dach: { dach: 120, stal: 60 }, inst: { inst: 1900 }, wyk: { wyk: 2100 } } },
+    finanse: { n: 'Centrum finansowe', lvl: 12, xp: 4600, cap: 52, floors: 46, crane: true,
+      work: [340, 540, 1700, 160, 1100, 1250],
+      mat: { fund: { beton: 4800, stal: 560 }, konstr: { beton: 9800, stal: 2100, cegla: 400 }, dach: { dach: 140, stal: 160 }, inst: { inst: 2500 }, wyk: { wyk: 2100 } } },
     // wielkie inwestycje: tylko na terenach za obwodnicą, po otwarciu wszystkich dzielnic
     stadion: { n: 'Stadion Miejski', lvl: 5, xp: 1800, cap: 60, floors: 0, crane: true, tender: true, mega: true,
       work: [240, 380, 1300, 520, 600, 760],
@@ -135,8 +165,14 @@
     szkol:    { n: 'Szkolenia',         cost: [30000, 100000, 280000, 700000, 1600000], d: 'Pracownicy szybciej zdobywają umiejętności' },
   };
 
-  const LEVELS = [0, 0, 55, 210, 560, 1250, 2600, 5200, 9000, 15000, 24000];
-  const LVNAME = ['', 'Złota rączka', 'Ekipa remontowa', 'Firma budowlana', 'Generalny wykonawca', 'Potentat regionu', 'Legenda branży', 'Koncern budowlany', 'Lider kraju', 'Gigant budownictwa', 'Imperium budowlane'];
+  // do poziomu 10 ręcznie, dalej bez górnej granicy: każdy kolejny awans kosztuje o 30% więcej doświadczenia
+  const LEVELS = [0, 0, 55, 210, 560, 1250, 2600, 5200, 9000, 15000, 24000]; for (let l = 11, g = 12000; l <= 99; l++, g *= l < 30 ? 1.3 : 1.05) LEVELS[l] = LEVELS[l - 1] + Math.round(g / 1000) * 1000;
+  const LVNAME = ['', 'Złota rączka', 'Ekipa remontowa', 'Firma budowlana', 'Generalny wykonawca', 'Potentat regionu', 'Legenda branży', 'Koncern budowlany', 'Lider kraju', 'Gigant budownictwa', 'Imperium budowlane',
+    'Budowniczy metropolii', 'Architekt miasta', 'Filar gospodarki', 'Koncern europejski', 'Potęga kontynentu', 'Globalny gracz', 'Światowa marka', 'Tytan budownictwa', 'Żywa legenda', 'Legenda świata'];
+  for (let l = 21; l <= 99; l++) LVNAME[l] = 'Legenda świata, gwiazda ' + (l - 20);
+  // co daje awans od poziomu 11 w górę: na zmianę tempo, ceny i materiały, a co pięć poziomów dodatkowa budowa
+  const GAIN = [['ludzie', 'tempo wszystkich budów +2%'], ['renoma', 'klienci płacą o 1,25% więcej'], ['mat', 'materiały tańsze o 2%']];
+  const lvGain = (l) => (l < 11 || l > 30 ? null : l % 5 === 0 ? ['plac', 'jedna budowa naraz więcej'] : GAIN[l % 3]);
 
   const WEATHER = {
     slonce: { n: 'Słonecznie', f: 1.05 },
@@ -168,24 +204,39 @@
     { id: 'centrum', n: 'Śródmieście', blocks: [[1, 0], [2, 0], [0, 1], [2, 1], [1, 2]], lvl: 1, day: 0, loc: [0.8, 1.35], cost: 0, ruins: 3,
       d: 'Stare centrum. Drogie grunty, sąsiedzi blisko.', types: null },
     { id: 'zatorze', n: 'Zatorze', blocks: [[4, 0], [4, 1], [4, 2]], lvl: 2, day: 100, loc: [0.78, 1.05], cost: 90000, ruins: 2,
-      d: 'Tanie działki pod domy po wschodniej stronie obwodnicy.', types: ['dom', 'willa', 'garaz', 'pawilon', 'kamienica', 'przedszkole', 'stacja'] },
+      d: 'Tanie działki pod domy po wschodniej stronie obwodnicy.', types: ['dom', 'willa', 'garaz', 'pawilon', 'kamienica', 'przedszkole', 'stacja', 'szeregowiec', 'restauracja'] },
     { id: 'wzgorze', n: 'Słoneczne Wzgórze', blocks: [[0, -1], [1, -1], [2, -1], [3, -1]], lvl: 3, day: 220, loc: [0.95, 1.3], cost: 240000, ruins: 1,
-      d: 'Widok na całe miasto. Wille, kamienice i pierwsze bloki.', types: ['willa', 'dom', 'kamienica', 'blok', 'szkola', 'pawilon', 'hotel', 'przedszkole', 'apartamentowiec'] },
+      d: 'Widok na całe miasto. Wille, kamienice i pierwsze bloki.', types: ['willa', 'dom', 'kamienica', 'blok', 'szkola', 'pawilon', 'hotel', 'przedszkole', 'apartamentowiec', 'szeregowiec', 'kosciol', 'restauracja'] },
     { id: 'przemysl', n: 'Park Przemysłowy', blocks: [[-1, 0], [-1, 1], [-1, 2]], lvl: 3, day: 320, loc: [0.72, 0.95], cost: 220000, ruins: 3,
-      d: 'Hale, magazyny i hurtownie przy zachodniej obwodnicy.', types: ['hala', 'pawilon', 'garaz', 'biurowiec', 'stacja', 'market', 'parking', 'remiza'] },
+      d: 'Hale, magazyny i hurtownie przy zachodniej obwodnicy.', types: ['hala', 'pawilon', 'garaz', 'biurowiec', 'stacja', 'market', 'parking', 'remiza', 'salon', 'komisariat'] },
     { id: 'nadrzecze', n: 'Nadrzecze', blocks: [[0, 3], [1, 3], [2, 3], [3, 3]], lvl: 4, day: 440, loc: [1, 1.35], cost: 480000, ruins: 1,
-      d: 'Nowe osiedla nad rzeką, szkoła i szpital dla rosnącego miasta.', types: ['kamienica', 'blok', 'willa', 'szpital', 'szkola', 'pawilon', 'apartamentowiec', 'hotel', 'market', 'przedszkole'] },
+      d: 'Nowe osiedla nad rzeką, szkoła i szpital dla rosnącego miasta.', types: ['kamienica', 'blok', 'willa', 'szpital', 'szkola', 'pawilon', 'apartamentowiec', 'hotel', 'market', 'przedszkole', 'basen', 'kino', 'szeregowiec', 'restauracja', 'kosciol'] },
     { id: 'city', n: 'Nowe Centrum', blocks: [[-1, -1], [4, -1], [-1, 3], [4, 3]], lvl: 5, day: 580, loc: [1.2, 1.6], cost: 1200000, ruins: 0,
-      d: 'Biurowce i wieże na rogach obwodnicy. Najdroższe grunty w regionie.', types: ['biurowiec', 'blok', 'wiezowiec', 'hala', 'szpital', 'galeria', 'apartamentowiec', 'parking', 'hotel'] },
+      d: 'Biurowce i wieże na rogach obwodnicy. Najdroższe grunty w regionie.', types: ['biurowiec', 'blok', 'wiezowiec', 'hala', 'szpital', 'galeria', 'apartamentowiec', 'parking', 'hotel', 'kino', 'muzeum'] },
     // drugi pierścień: narożniki za obwodnicą, dla firm na poziomie 6 i wyżej
     { id: 'tarasy', n: 'Zielone Tarasy', outer: true, blocks: [[5, -2], [6, -2], [5, -3], [6, -3]], lvl: 6, day: 900, loc: [1.1, 1.45], cost: 2500000, ruins: 1,
-      d: 'Tarasowe osiedla na wzgórzu za obwodnicą, z widokiem na stadion.', types: ['apartamentowiec', 'willa', 'hotel', 'blok', 'przedszkole', 'kampus'] },
+      d: 'Tarasowe osiedla na wzgórzu za obwodnicą, z widokiem na stadion.', types: ['apartamentowiec', 'willa', 'hotel', 'blok', 'przedszkole', 'kampus', 'szeregowiec', 'basen', 'restauracja'] },
     { id: 'port', n: 'Port Logistyczny', outer: true, blocks: [[-2, -2], [-3, -2], [-2, -3], [-3, -3]], lvl: 7, day: 1050, loc: [0.85, 1.1], cost: 3500000, ruins: 3,
-      d: 'Centra logistyczne, hale i parkingi przy autostradzie.', types: ['hala', 'market', 'parking', 'stacja', 'kampus', 'remiza'] },
+      d: 'Centra logistyczne, hale i parkingi przy autostradzie.', types: ['hala', 'market', 'parking', 'stacja', 'kampus', 'remiza', 'salon', 'komisariat'] },
     { id: 'ogrody', n: 'Nowe Ogrody', outer: true, blocks: [[-2, 4], [-3, 4], [-2, 5], [-3, 5]], lvl: 8, day: 1200, loc: [1.2, 1.5], cost: 5000000, ruins: 0,
-      d: 'Prestiżowe rezydencje i wieże mieszkalne wśród parków.', types: ['willa', 'apartamentowiec', 'rezydencja', 'hotel', 'galeria', 'przedszkole'] },
+      d: 'Prestiżowe rezydencje i wieże mieszkalne wśród parków.', types: ['willa', 'apartamentowiec', 'rezydencja', 'hotel', 'galeria', 'przedszkole', 'muzeum', 'szeregowiec', 'restauracja'] },
     { id: 'biznes', n: 'Dzielnica Biznesu', outer: true, blocks: [[5, 4], [6, 4], [5, 5], [6, 5]], lvl: 9, day: 1350, loc: [1.5, 1.9], cost: 8000000, ruins: 0,
-      d: 'Drapacze chmur i siedziby korporacji. Najwyższe budynki w regionie.', types: ['drapacz', 'kampus', 'biurowiec', 'wiezowiec', 'galeria', 'rezydencja'] },
+      d: 'Drapacze chmur i siedziby korporacji. Najwyższe budynki w regionie.', types: ['drapacz', 'kampus', 'biurowiec', 'wiezowiec', 'galeria', 'rezydencja', 'muzeum', 'kino'] },
+    // trzeci krąg: wypełnia miasto dookoła, dla firm od poziomu 9
+    { id: 'poludnie', n: 'Przedmieście Południowe', outer: true, blocks: [[-1, 4], [0, 4], [-1, 5], [0, 5]], lvl: 9, day: 1450, loc: [1.1, 1.4], cost: 11000000, ruins: 1,
+      d: 'Nowe osiedla na południe od obwodnicy, blisko dworca.', types: ['szeregowiec', 'blok', 'apartamentowiec', 'szkola', 'restauracja', 'basen', 'rezydencja'] },
+    { id: 'kolejowe', n: 'Osiedle Kolejowe', outer: true, blocks: [[3, 4], [4, 4], [3, 5], [4, 5]], lvl: 10, day: 1550, loc: [1.15, 1.45], cost: 15000000, ruins: 2,
+      d: 'Hotele, biura i mieszkania po drugiej stronie torów.', types: ['hotel', 'biurowiec', 'apartamentowiec', 'kamienica', 'market', 'parking', 'panorama'] },
+    { id: 'kultura', n: 'Dzielnica Kultury', outer: true, blocks: [[-1, -2], [0, -2], [-1, -3], [0, -3]], lvl: 10, day: 1650, loc: [1.3, 1.6], cost: 20000000, ruins: 0,
+      d: 'Muzea, kina i restauracje w sąsiedztwie stadionu.', types: ['muzeum', 'kino', 'restauracja', 'hotel', 'kosciol', 'galeria', 'apartamentowiec'] },
+    { id: 'widokowe', n: 'Wzgórza Widokowe', outer: true, blocks: [[3, -2], [4, -2], [3, -3], [4, -3]], lvl: 11, day: 1750, loc: [1.4, 1.75], cost: 27000000, ruins: 0,
+      d: 'Najdroższe mieszkania w mieście, każde z widokiem.', types: ['panorama', 'rezydencja', 'willa', 'apartamentowiec', 'basen', 'szeregowiec'] },
+    { id: 'wschod', n: 'Miasto Wschodnie', outer: true, blocks: [[5, -1], [6, -1], [5, 0], [5, 2], [5, 3], [6, 3]], lvl: 12, day: 1850, loc: [1.5, 1.9], cost: 38000000, ruins: 0,
+      d: 'Wieże i biura wokół hali widowiskowej.', types: ['finanse', 'drapacz', 'kampus', 'biurowiec', 'hotel', 'panorama', 'kino'] },
+    { id: 'zachod', n: 'Miasto Zachodnie', outer: true, blocks: [[-2, -1], [-3, -1], [-2, 0], [-2, 2], [-2, 3], [-3, 3]], lvl: 13, day: 1950, loc: [1.2, 1.6], cost: 52000000, ruins: 2,
+      d: 'Nowoczesne zakłady, biura i osiedla pod wieżą widokową.', types: ['hala', 'salon', 'kampus', 'biurowiec', 'blok', 'finanse', 'komisariat', 'market'] },
+    { id: 'jutra', n: 'Miasto Jutra', outer: true, blocks: [[-1, 6], [0, 6], [3, 6], [4, 6]], lvl: 14, day: 2050, loc: [1.8, 2.3], cost: 75000000, ruins: 0,
+      d: 'Ostatni wolny teren w regionie. Tylko najwyższe i najdroższe budynki.', types: ['finanse', 'panorama', 'drapacz', 'rezydencja', 'wiezowiec', 'muzeum'] },
   ];
   const RING = DIST.filter((D) => !D.outer).length;
   // stała kolejność działek: numer działki = pozycja na tej liście, więc stare zapisy pasują
@@ -205,7 +256,7 @@
   // drugi pierścień dopisany za terenami inwestycji
   DIST.forEach((D, d) => { if (D.outer) addDist(D, d); });
   // mieszkańcy na budynek, do licznika ludności
-  const POP = { garaz: 0, dom: 4, willa: 5, pawilon: 2, hala: 6, kamienica: 36, szkola: 30, blok: 140, szpital: 60, biurowiec: 90, wiezowiec: 520, ruin: 0, hotel: 50, apartamentowiec: 180, przedszkole: 0, stacja: 0, remiza: 0, market: 0, parking: 0, galeria: 0, stadion: 0, dworzec: 0, wieza: 0, arena: 0, kampus: 120, rezydencja: 320, drapacz: 700 };
+  const POP = { garaz: 0, dom: 4, willa: 5, pawilon: 2, hala: 6, kamienica: 36, szkola: 30, blok: 140, szpital: 60, biurowiec: 90, wiezowiec: 520, ruin: 0, hotel: 50, apartamentowiec: 180, przedszkole: 0, stacja: 0, remiza: 0, market: 0, parking: 0, galeria: 0, stadion: 0, dworzec: 0, wieza: 0, arena: 0, kampus: 120, rezydencja: 320, drapacz: 700, szeregowiec: 14, panorama: 560, finanse: 900, restauracja: 2, salon: 0, komisariat: 0, kosciol: 0, kino: 0, basen: 0, muzeum: 0 };
 
   // Brygadziści: każdy ma jedną cechę. Liczby rosną o 15% z każdym poziomem (1-5).
   // sp: tempo całej budowy, st+sb: tempo wybranych etapów, q: jakość, mat: oszczędność materiałów,
@@ -226,10 +277,10 @@
   // Ulepszenia własnych budynków. cost: część ceny budynku, rent: premia do czynszu, t: jakie budynki (brak = każdy)
   const IMP = {
     foto:  { n: 'Fotowoltaika',       d: 'Panele na dachu, niższe rachunki', cost: 0.03, rent: 0.07 },
-    winda: { n: 'Winda panoramiczna', d: 'Szklany szyb przy elewacji', cost: 0.05, rent: 0.12, t: ['kamienica', 'blok', 'hotel', 'apartamentowiec', 'biurowiec', 'galeria', 'parking', 'szkola', 'szpital'] },
-    garaz: { n: 'Garaż podziemny',    d: 'Zjazd i miejsca dla najemców', cost: 0.08, rent: 0.17, t: ['kamienica', 'blok', 'hotel', 'apartamentowiec', 'biurowiec', 'kampus', 'rezydencja', 'wiezowiec', 'drapacz', 'galeria'] },
+    winda: { n: 'Winda panoramiczna', d: 'Szklany szyb przy elewacji', cost: 0.05, rent: 0.12, t: ['kamienica', 'blok', 'hotel', 'apartamentowiec', 'biurowiec', 'galeria', 'parking', 'szkola', 'szpital', 'muzeum', 'komisariat'] },
+    garaz: { n: 'Garaż podziemny',    d: 'Zjazd i miejsca dla najemców', cost: 0.08, rent: 0.17, t: ['kamienica', 'blok', 'hotel', 'apartamentowiec', 'biurowiec', 'kampus', 'rezydencja', 'wiezowiec', 'drapacz', 'galeria', 'kino', 'muzeum', 'panorama', 'finanse'] },
     ogrod: { n: 'Ogród',              d: 'Drzewa, rabaty i ławki', cost: 0.025, rent: 0.06 },
-    ilu:   { n: 'Iluminacja',         d: 'Budynek świeci nocą', cost: 0.02, rent: 0.05, t: ['hotel', 'galeria', 'biurowiec', 'kampus', 'rezydencja', 'wiezowiec', 'drapacz', 'market', 'apartamentowiec', 'kamienica'] },
+    ilu:   { n: 'Iluminacja',         d: 'Budynek świeci nocą', cost: 0.02, rent: 0.05, t: ['hotel', 'galeria', 'biurowiec', 'kampus', 'rezydencja', 'wiezowiec', 'drapacz', 'market', 'apartamentowiec', 'kamienica', 'kino', 'muzeum', 'kosciol', 'salon', 'restauracja', 'basen', 'panorama', 'finanse'] },
   };
 
   // Rywale: szef jednej z konkurencyjnych firm, który uwziął się na gracza
@@ -245,14 +296,14 @@
     debowiec: { n: 'Dębowiec', t: 'Na nizinach', d: 'Spokojne miasto bez niespodzianek. Tu wszystko się zaczęło.', plus: ['Łagodna pogoda i równy teren'], minus: ['Żadnych szczególnych premii'],
       names: DIST.map((D) => D.n) },
     jantar: { n: 'Jantarowo', t: 'Nad morzem', d: 'Kurort nad zimnym morzem. Turyści płacą dobrze, ale sól i sztormy nie mają litości.', plus: ['Hotele warte o 30% więcej', 'Domy i apartamenty warte o 5% więcej', 'Dużo zleceń na hotele i apartamentowce'], minus: ['Sprzęt zużywa się o połowę szybciej', 'Częste burze i sztormy'],
-      val: { hot: 1.3, res: 1.05 }, want: { hotel: 2.6, apartamentowiec: 1.8 }, wear: 1.5, storm: 4,
-      names: ['Stary Port', 'Zatorze', 'Klifowe Wzgórze', 'Stocznia', 'Nad Kanałem', 'Centrum Morskie', 'Bursztynowe Tarasy', 'Port Kontenerowy', 'Nadmorskie Ogrody', 'Marina Biznesu'] },
+      val: { hot: 1.3, res: 1.05 }, want: { hotel: 2.6, apartamentowiec: 1.8, basen: 1.6, restauracja: 1.6 }, wear: 1.5, storm: 4,
+      names: ['Stary Port', 'Zatorze', 'Klifowe Wzgórze', 'Stocznia', 'Nad Kanałem', 'Centrum Morskie', 'Bursztynowe Tarasy', 'Port Kontenerowy', 'Nadmorskie Ogrody', 'Marina Biznesu', 'Sosnowe Osiedle', 'Osiedle Kolejowe', 'Dzielnica Sztuki', 'Klif Widokowy', 'Nowa Marina', 'Żagle Zachodnie', 'Miasto Fal'] },
     gorzyca: { n: 'Górzyca', t: 'W górach', d: 'Miasteczko pod szczytami. Każdy chce tu dom z widokiem, tylko skała i śnieg są innego zdania.', plus: ['Domy i wille warte o 25% więcej', 'Hotele warte o 15% więcej'], minus: ['Skała: wykop o 30% dłuższy, fundamenty o 10%', 'Zima trwa od listopada do marca'],
-      val: { hot: 1.15, dom: 1.25, willa: 1.25 }, want: { willa: 2, dom: 1.4, hotel: 1.6 }, work: { ziemne: 1.3, fund: 1.1 }, winter: true,
-      names: ['Górski Rynek', 'Pod Lasem', 'Słoneczny Stok', 'Tartaki', 'Nad Potokiem', 'Nowy Rynek', 'Halne Tarasy', 'Dolny Terminal', 'Ogrody pod Reglami', 'Szklana Dolina'] },
+      val: { hot: 1.15, dom: 1.25, willa: 1.25 }, want: { willa: 2, dom: 1.4, hotel: 1.6, basen: 1.4, restauracja: 1.4 }, work: { ziemne: 1.3, fund: 1.1 }, winter: true,
+      names: ['Górski Rynek', 'Pod Lasem', 'Słoneczny Stok', 'Tartaki', 'Nad Potokiem', 'Nowy Rynek', 'Halne Tarasy', 'Dolny Terminal', 'Ogrody pod Reglami', 'Szklana Dolina', 'Hale Południowe', 'Osiedle Kolejowe', 'Dolina Kultury', 'Orla Grań', 'Wschodni Stok', 'Zachodni Stok', 'Miasto Szczytów'] },
     weglowice: { n: 'Węglowice', t: 'Na Śląsku', d: 'Dawne miasto kopalń, które stawia na przemysł i biura. Grunty tanie, bo pod ziemią wciąż coś się rusza.', plus: ['Grunty tańsze o 30%', 'Hale i stacje warte o 25% więcej, biurowce o 10%'], minus: ['Szkody górnicze: fundamenty o 25% dłuższe', 'Tąpnięcia psują jakość budynków'],
       val: { ind: 1.25, off: 1.1 }, want: { hala: 2, stacja: 1.4, biurowiec: 1.5 }, work: { fund: 1.25 }, land: 0.7,
-      names: ['Stary Rynek', 'Familoki', 'Wzgórze Barbary', 'Huta', 'Nad Kanałem', 'Nowe Centrum', 'Zielone Hałdy', 'Suchy Port', 'Ogrody Szybowe', 'Dzielnica Biznesu'] },
+      names: ['Stary Rynek', 'Familoki', 'Wzgórze Barbary', 'Huta', 'Nad Kanałem', 'Nowe Centrum', 'Zielone Hałdy', 'Suchy Port', 'Ogrody Szybowe', 'Dzielnica Biznesu', 'Osiedle Górnicze', 'Osiedle Kolejowe', 'Kopalnia Kultury', 'Nowe Szyby', 'Miasto Wschodnie', 'Miasto Zachodnie', 'Miasto Jutra'] },
   };
   // nazwy dzielnic zależą od miasta, reszta układu jest wspólna
   const useCity = (id) => { const C = CITY[id] || CITY.debowiec; DIST.forEach((D, i) => { D.n = C.names[i]; }); root.FD.cityName = C.n; return C; };
@@ -264,5 +315,5 @@
     kapital: { n: 'Gruby portfel',       d: 'Milion złotych więcej na start' },
   };
 
-  root.FD = { TRAIT, FXP, IMP, BOSS, CITY, PERK, useCity, MAT, TRADE, STAGE, ORDER, TYPE, MACH, UPG, LEVELS, LVNAME, WEATHER, DIFF, FIRST_M, FIRST_F, LAST, CLIENT_P, CLIENT_B, CLIENT_G, RIVALS, DIST, LAYOUT, POP, MEGA, RING };
+  root.FD = { TRAIT, FXP, IMP, BOSS, CITY, PERK, useCity, MAT, TRADE, STAGE, ORDER, TYPE, MACH, UPG, LEVELS, LVNAME, lvGain, WEATHER, DIFF, FIRST_M, FIRST_F, LAST, CLIENT_P, CLIENT_B, CLIENT_G, RIVALS, DIST, LAYOUT, POP, MEGA, RING };
 })(typeof window !== 'undefined' ? window : globalThis);

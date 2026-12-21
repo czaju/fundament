@@ -19,6 +19,9 @@
     err() { tone(190, 0, 0.16, 0.14, 'sawtooth', 120); },
     bell() { tone(880, 0, 0.5, 0.1); tone(1320, 0, 0.4, 0.05); tone(880, 0.22, 0.6, 0.1); },
     done() { [523, 659, 784, 1047].forEach((f, i) => { tone(f, i * 0.11, 0.34, 0.11, 'triangle'); tone(f / 2, i * 0.11, 0.34, 0.07); }); },
+    // okrzyk trybun i bas z koncertu, tym głośniej, im bliżej kamera
+    cheer(v) { if (!on || v < 0.05) return; for (let i = 0; i < 9; i++) noise(i * 0.22, 0.9, 0.16 * v * Math.sin((i + 1) / 10 * Math.PI), 700 + (i % 3) * 260, 0.8); },
+    beat(v) { if (!on || v < 0.12) return; tone(62, 0, 0.16, 0.2 * v, 'sine', 42); noise(0.24, 0.03, 0.03 * v, 5200, 2); },
     truck() { tone(72, 0, 0.9, 0.12, 'sawtooth', 58); noise(0.8, 0.35, 0.12, 2600, 0.7); },
   };
   // odgłosy budowy zależne od etapu i przybliżenia kamery

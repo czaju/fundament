@@ -30,7 +30,11 @@
   const money = (v) => Math.abs(Math.round(v)) >= 1e9 ? mld(v) : Math.round(v).toLocaleString('pl-PL').replace(/\s/g, '\u00a0') + '\u00a0zł';
 
   const cityOf = (s) => CITY[s.city] || CITY.debowiec;
-  const perk = (s, k) => (s.perks && s.perks[k]) || 0;
+  // bonus z miasta plus ćwiartka bonusu za odpowiednie poziomy powyżej dziesiątego
+  const lvb = (s, k) => { let n = 0; for (let l = 11; l <= Math.min(30, s.level); l++) if (D.lvGain(l)[0] === k) n++; return n; };
+  const perk = (s, k) => ((s.perks && s.perks[k]) || 0) + (s.level > 10 ? lvb(s, k) * 0.25 : 0);
+  // kwoty, które podwajają się z poziomem; od dziesiątego rosną już łagodnie
+  const pw = (l) => Math.pow(2, Math.min(l, 10) - 1) * Math.pow(1.15, Math.max(0, l - 10));
   // o ile dłuższa jest budowa w tym mieście (skała, szkody górnicze)
   const cityWork = (s, k) => { const w = cityOf(s).work; return (w && w[k]) || 1; };
   const cityDays = (s, type) => { let a = 0, b = 0; TYPE[type].work.forEach((w, i) => { a += w; b += w * cityWork(s, ORDER[i]); }); return b / a; };
@@ -38,12 +42,12 @@
   // liczniki do wyzwań miesięcznych i odznak
   const count = (s, k, n) => { s.cnt[k] = (s.cnt[k] || 0) + (n || 1); };
 
-  const maxProjects = (s) => 2 + s.upg.biuro;
+  const maxProjects = (s) => 2 + s.upg.biuro + (s.level > 10 ? lvb(s, 'plac') : 0);
   const maxWorkers = (s) => 8 + s.upg.socjal * 8;
   const capacity = (s) => 160 * Math.pow(2, s.upg.magazyn);
   const stockVol = (s) => MK.reduce((a, k) => a + s.stock[k] * MAT[k].vol, 0) + s.orders.reduce((a, o) => a + (o.direct ? 0 : o.q * MAT[o.k].vol), 0);
-  const creditLimit = (s) => [0, 150000, 400000, 1000000, 2500000, 6000000, 15000000, 30000000, 50000000, 80000000, 120000000][s.level];
-  const debtFloor = (s) => -40000 * Math.pow(2, s.level - 1);
+  const creditLimit = (s) => [0, 150000, 400000, 1000000, 2500000, 6000000, 15000000, 30000000, 50000000, 80000000, 120000000][Math.min(10, s.level)] * (s.level > 10 ? 1 + (s.level - 10) * 0.35 : 1);
+  const debtFloor = (s) => -40000 * pw(s.level);
 
   function needMach(type, k) {
     const T = TYPE[type];
@@ -70,7 +74,7 @@
   }
   const basePrice = (type) => {
     const T = TYPE[type];
-    return estimate(type).total * [0, 1.42, 1.38, 1.35, 1.33, 1.31, 1.34, 1.33, 1.32, 1.31, 1.3][T.lvl];
+    return estimate(type).total * [0, 1.42, 1.38, 1.35, 1.33, 1.31, 1.34, 1.33, 1.32, 1.31, 1.3][Math.min(10, T.lvl)];
   };
 
   const stagesOf = (p) => p.stages;
@@ -110,7 +114,7 @@
       auto: { mat: true, crew: true, hire: false, serw: false }, overtime: false, fans: [], badges: {}, chron: [],
       weather: 'slonce', wdays: 3, market: 1, month: { inc: 0, exp: 0 }, months: [],
       goal: 0, gdone: [], event: null, nextEv: 11, injured: 0, totals: { inc: 0, mat: 0, lab: 0, rent: 0, other: 0 },
-      dist: [{ open: 0, paid: false }], distOpen: 1, distDay: 0, rivals: [], bought: [],
+      v2: 1, dist: [{ open: 0, paid: false }], distOpen: 1, distDay: 0, rivals: [], bought: [],
       city: CITY[o.city] ? o.city : 'debowiec', perks: o.perks || {}, legacy: o.legacy || [],
       cnt: {}, chal: null, fore: [], fcand: [], fday: 0, nem: null,
     };
@@ -167,11 +171,11 @@
     s.xp += v;
     while (s.level < MAXL && s.xp >= LEVELS[s.level + 1]) {
       s.level++;
-      note(s, 'Awans! Nowa ranga firmy: ' + D.LVNAME[s.level] + '.', 'gold', { big: true });
+      const G = D.lvGain(s.level); note(s, 'Awans na poziom ' + s.level + '! Nowa ranga firmy: ' + D.LVNAME[s.level] + (G ? '. Na stałe: ' + G[1] : '') + '.', 'gold', { big: true });
       chron(s, 'Awans na poziom ' + s.level + ': ' + D.LVNAME[s.level] + '.');
       emit('level', { l: s.level });
       const t = Object.keys(TYPE).find((k) => TYPE[k].lvl === s.level && allowed(s, k));
-      addOffer(s, t);
+      if (t || s.level <= 10) addOffer(s, t);
     }
   }
 
@@ -200,7 +204,7 @@
       // nowsze typy częściej, ale przetargi rzadziej, a powtórki tego, co już było, dużo rzadziej
       const w = av.map((k) => {
         const g = s.level - TYPE[k].lvl, rep = s.offers.filter((o) => o.type === k).length + (s.recent || []).filter((t) => t === k).length;
-        return (g === 0 ? 4 : g === 1 ? 3 : g === 2 ? 1.6 : 0.6) * (TYPE[k].tender ? 0.45 : 1) * ((cityOf(s).want || {})[k] || 1) / (1 + 1.6 * rep);
+        return (g === 0 ? 4 : g === 1 ? 3 : g === 2 ? 1.6 : s.level >= 8 && TYPE[k].lvl < 4 ? 0.25 : 0.6) * (TYPE[k].tender ? 0.45 : 1) * ((cityOf(s).want || {})[k] || 1) / (1 + 1.6 * rep);
       });
       let r = rnd(s) * w.reduce((a, b) => a + b, 0), i = 0;
       while ((r -= w[i]) > 0 && i < av.length - 1) i++;
@@ -213,7 +217,7 @@
     const hf = hood(s, pl, type).f, cd = cityDays(s, type);
     const o = {
       id: s.nid++, type, vr: ri(s, 1, 99999), plot: pl.id, demo, hood: Math.round((hf - 1) * 100),
-      client: T.tender ? pick(s, D.CLIENT_G) : T.lvl <= 2 && type !== 'pawilon' ? pick(s, D.CLIENT_P) : pick(s, D.CLIENT_B),
+      client: T.tender ? pick(s, D.CLIENT_G) : T.lvl <= 2 && CAT[type] !== 'shop' ? pick(s, D.CLIENT_P) : pick(s, D.CLIENT_B),
       price: round(base * rr(s, 0.95, 1.1) * (0.96 + s.rep / 1000) * (1 + (hf - 1) * 0.5) * (1 + (cd - 1) * 0.5) * (1 + 0.05 * perk(s, 'renoma')), 500),
       days: Math.round((e.days + (demo ? 4 : 0)) * rr(s, 1.0, 1.35) * (T.mega ? 1.7 : 1) * cd),
       exp: s.day + ri(s, 9, 16), neg: 0, tender: !!T.tender, bid: 0,
@@ -239,8 +243,8 @@
   }
 
   // ---------- sąsiedztwo: kto stoi obok, ten podnosi albo obniża wartość ----------
-  const CAT = { dom: 'res', willa: 'res', kamienica: 'res', blok: 'res', apartamentowiec: 'res', rezydencja: 'res', garaz: 'ind', hala: 'ind', stacja: 'ind', pawilon: 'shop', market: 'shop', galeria: 'shop', szkola: 'pub', przedszkole: 'pub', szpital: 'pub', remiza: 'pub', biurowiec: 'off', kampus: 'off', wiezowiec: 'off', drapacz: 'off', hotel: 'hot', parking: 'park', stadion: 'fun', arena: 'fun', wieza: 'fun', dworzec: 'trans' };
-  const CATN = { res: 'domy i bloki', shop: 'sklepy i galerie', pub: 'szkoły, szpital, remiza', ind: 'hale i stacje', off: 'biurowce', hot: 'hotele', park: 'parkingi', fun: 'stadion, hala, wieża', trans: 'dworzec' };
+  const CAT = { panorama: 'res', finanse: 'off', szeregowiec: 'res', restauracja: 'shop', salon: 'shop', komisariat: 'pub', kosciol: 'pub', kino: 'fun', basen: 'fun', muzeum: 'fun', dom: 'res', willa: 'res', kamienica: 'res', blok: 'res', apartamentowiec: 'res', rezydencja: 'res', garaz: 'ind', hala: 'ind', stacja: 'ind', pawilon: 'shop', market: 'shop', galeria: 'shop', szkola: 'pub', przedszkole: 'pub', szpital: 'pub', remiza: 'pub', biurowiec: 'off', kampus: 'off', wiezowiec: 'off', drapacz: 'off', hotel: 'hot', parking: 'park', stadion: 'fun', arena: 'fun', wieza: 'fun', dworzec: 'trans' };
+  const CATN = { res: 'domy i bloki', shop: 'sklepy i restauracje', pub: 'szkoły, szpital, służby, kościół', ind: 'hale i stacje', off: 'biurowce', hot: 'hotele', park: 'parkingi', fun: 'kino, basen, muzeum, stadion', trans: 'dworzec' };
   // [premia za sąsiada, najwięcej liczonych sąsiadów]
   const SYN = {
     res: { shop: [0.07, 2], pub: [0.08, 2], park: [0.03, 1], fun: [0.05, 1], ind: [-0.08, 3] },
@@ -517,8 +521,17 @@
   }
   function checkDistricts(s) {
     const n = s.distOpen, D = DIST[n];
+    renew(s, !D || s.level < D.lvl);
     if (!D || s.level < D.lvl || s.day < s.distDay) return;
     if (freePlots(s).length <= 6 || s.day >= D.day) openDistrict(s, n, false);
+  }
+  // miasto nigdy nie staje: gdy brakuje działek, a nowej dzielnicy jeszcze nie ma, idą do rozbiórki najmniejsze stare budynki
+  function renew(s, stuck) {
+    if (!stuck || s.day < 150 || s.rules || freePlots(s).length > 6 || rnd(s) > 0.14) return;
+    const used = usedPlots(s), L = s.plots.filter((p) => p.st === 'built' && !p.own && !p.mega && !used.has(p.id) && s.day - (p.day || 0) > 45 && TYPE[p.type].lvl <= Math.max(3, s.level - 3)).sort((a, b) => TYPE[a.type].lvl - TYPE[b.type].lvl || (a.day || 0) - (b.day || 0));
+    const p = L[Math.floor(rnd(s) * Math.min(5, L.length))]; if (!p) return;
+    const was = TYPE[p.type].n; Object.assign(p, { st: 'ruin', type: null, vr: ri(s, 1, 9999), own: false, firm: '', byMe: false, imp: null, loc: round(Math.min(2.4, p.loc + 0.1), 0.05) });
+    note(s, 'Miasto wyburza stary budynek: ' + was + ', ' + distName(p) + '. Działka ' + (p.id + 1) + ' jest wolna, a nowy plan pozwala budować wyżej.', 'gold'); emit('plot', { plot: p.id });
   }
   const zoneCost = (s) => { const D = DIST[s.distOpen]; return D ? D.cost : 0; };
   function zone(s) {
@@ -533,7 +546,7 @@
   // konkurencja też buduje i zajmuje wolne działki
   function rivalStart(s) {
     const act = activeFirms(s); if (!act.length) return;
-    const lim = Math.min(4, 1 + Math.floor(s.distOpen / 1.5), act.length + 1);
+    const lim = Math.min(s.distOpen > 10 ? 7 : 4, 1 + Math.floor(s.distOpen / 1.5), act.length + 1);
     if (s.rivals.length >= lim) return;
     const av = freePlots(s);
     if (av.length <= 5 || rnd(s) > Math.min(0.3, 0.025 * (av.length - 5))) return;
@@ -700,7 +713,9 @@
   }
   function autoService(s) {
     if (!s.auto.serw) return;
-    s.mach.forEach((m) => { if (m.cond < 40 && !(m.rep > s.day)) { const c = serviceCost(s, m); if (s.cash > c * 4 + 20000) { pay(s, c, 'other'); m.cond = 100; m.rep = 0; note(s, 'Mechanik wyserwisował: ' + MACH[m.k].n + ' za ' + money(c) + '.', ''); } } });
+    let done = 0; // awarie zaczynają się poniżej 45, więc serwis musi być wcześniej; zepsutą maszynę naprawia od ręki, tak jak zrobiłby to gracz
+    s.mach.forEach((m) => { const br = m.rep > s.day; if (m.cond >= 55 && !br) return; const c = serviceCost(s, m); if (s.cash < c * 2 + 5000) return; pay(s, c, 'other'); m.cond = 100; m.rep = 0; done++; note(s, 'Mechanik ' + (br ? 'naprawił po awarii: ' : 'wyserwisował: ') + MACH[m.k].n + ' za ' + money(c) + '.', ''); });
+    if (done) allocMach(s);
   }
 
   // ---------- scenariusze: gotowy start, jeden cel i limit czasu ----------
@@ -756,7 +771,7 @@
   const scenView = (s) => { const sc = s.scen; if (!sc) return null; const S = SCEN.find((x) => x.id === sc.id); return { S, sc, p: clamp(S.prog(s), 0, 1), left: Math.max(0, S.days - (Math.floor(s.day) - sc.start)) }; };
 
   // ---------- brygadziści ----------
-  const maxFore = (s) => Math.min(5, Math.floor(s.level / 2));
+  const maxFore = (s) => Math.min(5, Math.floor(s.level / 2)) + (s.level >= 12 ? 1 : 0) + (s.level >= 16 ? 1 : 0);
   const FT = Object.keys(TRAIT);
   function makeFore(s, lvl) {
     const f = rnd(s) < 0.4, has = s.fore.concat(s.fcand).map((x) => x.tr), av = FT.filter((t) => !has.includes(t));
@@ -866,7 +881,7 @@
       const x = av.splice(Math.floor(rnd(s) * av.length), 1)[0], H = CH[x.id], c = { id: x.id, n: x.n, ok: 0, b: 0 };
       if (H.d) { c.d = H.d(s); if (c.d < 0) continue; }
       c.k = typeof H.k === 'function' ? H.k(c) : H.k; c.b = chVal(s, c);
-      c.r = round(5000 * Math.pow(2, s.level - 1) * H.w, 1000); list.push(c);
+      c.r = round(5000 * pw(s.level) * H.w, 1000); list.push(c);
     }
     s.chal = { until: Math.floor(s.day) + daysLeft(s.day), list, all: 0 };
     if (list.length) note(s, 'Nowe wyzwania na ' + dateOf(s.day).toLocaleDateString('pl-PL', { month: 'long', timeZone: 'UTC' }) + '. Lista jest w karcie celu.', 'gold');
@@ -1474,6 +1489,7 @@
     s.plots.forEach((p) => { if (p.mega) p.d = 99; });
     if (!s.city) { s.city = 'debowiec'; s.perks = {}; s.legacy = []; if (s.day > 5) s.news = 1; }
     if (!s.cnt) s.cnt = {};
+    if (!s.v2) { s.v2 = 1; if (s.day > 5 && !s.news) s.news = 2; }
     // dawny błąd: konkurencja stawiała dworzec albo stadion na zwykłej działce
     s.plots.forEach((p) => { if (!p.mega && p.type && TYPE[p.type].mega) p.type = 'biurowiec'; });
     s.rivals.forEach((r) => { if (TYPE[r.type].mega && !s.plots[r.plot].mega) { r.type = 'biurowiec'; const dn = progOf(r), w = TYPE.biurowiec.work; r.stages = ORDER.map((k, i) => ({ k, work: w[i], done: 0 })); let left = dn * w.reduce((a, b) => a + b, 0); r.stages.forEach((x) => { const u = Math.min(left, x.work); x.done = u / x.work; left -= u; }); r.rate = 10; } });
@@ -1605,7 +1621,7 @@
     if (s.level >= 2 && s.day >= s.fday) refreshFore(s);
     // oferty
     s.offers.slice().forEach((o) => { if (s.day >= o.exp) { if (o.tender) resolveTender(s, o); else reject(s, o.id); } });
-    const maxOf = 4 + Math.ceil(s.upg.biuro / 2) + Math.floor(s.level / 2);
+    const maxOf = 4 + Math.ceil(s.upg.biuro / 2) + Math.floor(Math.min(14, s.level) / 2);
     const crisis = s.crisis > s.day ? 0.45 : 1, fans = megaBuilt(s, 'stadion') ? 0.12 : 0;
     if (s.offers.length < maxOf && rnd(s) < ((s.offers.length < 2 ? 0.8 : 0.3) + s.rep / 500 + Math.min(0.15, (population(s) - 2600) / 40000) + fans) * crisis) addOffer(s);
     megaOffers(s);
@@ -1665,7 +1681,7 @@
       if (s.over) return;
     }
   }
-  function quick(s) { checkGoals(s); checkChal(s); checkBadges(s); checkScen(s); autoBuy(s); } // po decyzjach gracza, bez czekania na nowy dzień
+  function quick(s) { checkGoals(s); checkChal(s); checkBadges(s); checkScen(s); autoBuy(s); autoService(s); } // po decyzjach gracza, bez czekania na nowy dzień
 
   root.Sim = {
     improve, improveAll, improveAllCost, impLeft, impCost, impFit, impSum, maxFore, hireFore, fireFore, pinFore, foreAt, foreTxt, foreFx, refreshFore, chalView, newChal, CH, boss, betView, contest, nemesis, startRival, canMove, moveTo, cityOf, cityVal, perk,
@@ -1673,7 +1689,7 @@
     maxProjects, maxWorkers, capacity, stockVol, creditLimit, debtFloor, demand, incoming, disc, deliv,
     sign, reject, negotiate, negChance, bid, bidChance, plotPrice, ownValue, ownRent, buildOwn, sellOwn,
     hire, fire, bonus, pin, refreshCands, order, sellMat, buyMach, sellMach, machValue, service, serviceCost, upgrade, borrow, repay, cancel,
-    eventView, resolveEvent, GOALS, EVENTS, addOffer, rollEvent, finish,
+    addXp, eventView, resolveEvent, GOALS, EVENTS, addOffer, rollEvent, finish,
     goalOf, migrate, locOf, landPrice, landValue, buyout, buyLand, sellLand, canBuild, rentTotal, landTax, freePlots, population,
     openDistrict, checkDistricts, zone, zoneCost, rivalStart, isFree,
     hood, perkList, sitePerks, previewPerks, CAT, CATN, SYN, SCEN, scenView, checkScen, allowed, distName, megaBuilt, addMegaPlots, renovate, renoCost, BADGES, checkBadges, firmValue, firmAssets, companyValue, ranking, buyFirm, activeFirms, progOf,
