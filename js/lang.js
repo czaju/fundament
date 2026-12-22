@@ -52,7 +52,43 @@
   }
   function set(c) { if (!LANGS[c]) return; try { localStorage.setItem(KEY, c); } catch (e) { /* brak pamięci */ } }
 
-  root.Lang = { code, loc: LOC[code], LANGS, add, D, miss, plural, days, lc, num, U, dom, set, fill };
+  // Teksty zapisane wcześniej w stanie gry (dziennik, kronika) są gotowymi zdaniami w języku z chwili zdarzenia,
+  // także sprzed tłumaczenia. re() rozpoznaje zdanie po wzorcu klucza w dowolnym z trzech języków,
+  // wyciąga wstawione wartości i składa je na nowo w bieżącym języku. Kwoty zostają w dawnym zapisie.
+  let RX = null, rev = null; const memo = new Map();
+  const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function build() {
+    RX = []; rev = new Map();
+    for (const k in D) {
+      [k, D[k][0], D[k][1]].forEach((f) => {
+        if (!f) return;
+        if (!rev.has(f)) rev.set(f, k);
+        const l = f.toLowerCase(); if (!rev.has(l)) rev.set(l, k);
+        if (!/\{\d+\}/.test(f)) return;
+        const lit = f.replace(/\{\d+\}/g, ''); if (lit.replace(/[\s.,:;!?()„”"'–-]/g, '').length < 5) return;
+        const order = [], src = '^' + f.split(/(\{\d+\})/).map((p) => { const m = /^\{(\d+)\}$/.exec(p); if (m) { order.push(+m[1]); return '([\\s\\S]+?)'; } return escRe(p); }).join('') + '$';
+        RX.push({ re: new RegExp(src), k, order, len: lit.length });
+      });
+    }
+    RX.sort((a, b) => b.len - a.len);
+  }
+  function arg(v) {
+    const k = rev.get(v); if (k === undefined) return v;
+    const t = _(k), exact = v === k || (D[k] && (v === D[k][0] || v === D[k][1]));
+    return exact ? t : lc(t);
+  }
+  function re(msg) {
+    if (!msg || typeof msg !== 'string') return msg;
+    if (memo.has(msg)) return memo.get(msg);
+    if (!RX) build();
+    let out = msg;
+    const k = rev.get(msg);
+    if (k !== undefined) out = _(k);
+    else for (const r of RX) { const m = r.re.exec(msg); if (!m) continue; const a = []; r.order.forEach((n, i) => { a[n] = arg(m[i + 1]); }); out = fill(_(r.k), a); break; }
+    memo.set(msg, out); return out;
+  }
+
+  root.Lang = { code, loc: LOC[code], LANGS, add, D, miss, plural, days, lc, num, U, dom, set, fill, re };
   root._ = _; root._f = _f;
   if (browser) document.documentElement.lang = code;
 })(typeof window !== 'undefined' ? window : globalThis);
