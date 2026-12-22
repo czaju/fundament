@@ -61,7 +61,7 @@
     // gotowe kwartały miasta
     const city = [['blok', 0, 0, 0], ['kamienica', 0, 0, 1], ['blok', 0, 0, 2], ['szkola', 0, 0, 3], ['kamienica', 3, 1, 0], ['kamienica', 3, 1, 1], ['pawilon', 3, 1, 2], ['kamienica', 3, 1, 3], ['dom', 2, 2, 0], ['willa', 2, 2, 1], ['dom', 2, 2, 2], ['dom', 2, 2, 3], ['blok', 3, 2, 0], ['garaz', 3, 2, 1], ['blok', 3, 2, 2], ['pawilon', 3, 2, 3]];
     city.forEach(([t, c, r, i], n) => { const [x, z] = bc(c, r), [dx, dz] = [[-14, 14], [14, 14], [-14, -14], [14, -14]][i]; const b = M.finished(t, 500 + n * 17); b.position.set(x + dx, 0, z + dz); b.rotation.y = dz < 0 ? Math.PI : 0; scene.add(b); });
-    const inst = (mesh, list) => mesh.children.forEach((q) => { if (!q.geometry.attributes.aP) return; const im = new T.InstancedMesh(q.geometry, q.material, list.length), m4 = new T.Matrix4(), qq = new T.Quaternion(), up = new T.Vector3(0, 1, 0); list.forEach((l, i) => im.setMatrixAt(i, m4.compose(new T.Vector3(l[0], 0, l[1]), qq.setFromAxisAngle(up, l[2]), new T.Vector3(1, 1, 1)))); im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); });
+    const inst = (mesh, list) => mesh.children.forEach((q) => { if (!q.geometry.attributes.aP) return; const im = new T.InstancedMesh(q.geometry, q.material === glass ? M.glassI : M.solidI, list.length), m4 = new T.Matrix4(), qq = new T.Quaternion(), up = new T.Vector3(0, 1, 0); list.forEach((l, i) => im.setMatrixAt(i, m4.compose(new T.Vector3(l[0], 0, l[1]), qq.setFromAxisAngle(up, l[2]), new T.Vector3(1, 1, 1)))); im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); });
     const SUB = []; [['dom', 41], ['willa', 43], ['dom', 47]].forEach(([t, sd], k) => { const L = []; for (let i = 0; i < 26; i++) { const side = (i + k) % 4, u = R() * 2 - 1, off = Math.floor(R() * 2) * 30; if (side === 0) L.push([u * 265, -191 - off, 0]); else if (side === 1) L.push([u * 265, 191 + off, Math.PI]); else if (side === 2) L.push([-226 - off, u * 205, Math.PI / 2]); else L.push([226 + off, u * 205, -Math.PI / 2]); } inst(M.finished(t, sd), L.filter((a) => { const ok = !SUB.some((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 30) && !(Math.abs(a[1]) > 180 && [-70, 0, 70].some((v) => Math.abs(v - a[0]) < 20)) && !(Math.abs(a[0]) > 215 && [-105, 0, 105].some((v) => Math.abs(v - a[1]) < 20)) && !inMega(a[0], a[1]); if (ok) SUB.push(a); return ok; })); });
 
     // park i staw
@@ -84,7 +84,7 @@
     const im = (g, mat, L, tint) => { const q = new T.InstancedMesh(g.geo ? g.geo() : g, mat, L.length), m4 = new T.Matrix4(), qt = new T.Quaternion(), c = new T.Color(); L.forEach((l, i) => { q.setMatrixAt(i, m4.compose(new T.Vector3(l[0], 0, l[1]), qt.setFromAxisAngle(new T.Vector3(0, 1, 0), i * 1.7), new T.Vector3(l[2], l[2], l[2]))); if (tint) q.setColorAt(i, c.setHSL(0.24 + ((i * 37) % 10) * 0.004, 0.42, 0.3 + ((i * 13) % 10) * 0.012)); }); q.castShadow = true; q.receiveShadow = true; q.frustumCulled = false; scene.add(q); decor.push({ q, L }); return q; };
     if (M.has('drzewo_a')) {
       const ta = tr.filter((x, i) => i % 3), tb = tr.filter((x, i) => !(i % 3)), pg = (n, p) => M.partGeo(n, p, 's');
-      im(pg('drzewo_a', 'trunk'), solid, ta); im(pg('drzewo_a', 'crown'), crownMat, ta, true); im(pg('drzewo_b', 'trunk'), solid, tb); im(pg('drzewo_b', 'crown'), crownMat, tb, true);
+      im(pg('drzewo_a', 'trunk'), M.solidI, ta); im(pg('drzewo_a', 'crown'), crownMat, ta, true); im(pg('drzewo_b', 'trunk'), M.solidI, tb); im(pg('drzewo_b', 'crown'), crownMat, tb, true);
       im(pg('swierk', 'trunk'), solid, tp); im(pg('swierk', 'needles'), pineMat, tp);
     } else { im(t1, solid, tr); S.crown = im(t2, crownMat, tr, true); im(t3, solid, tp); im(t4, solid, tp); }
     const lp = []; hz.forEach((z) => { for (let c = 0; c < 4; c++) [-14, 14].forEach((d, i) => lp.push([bc(c, 0)[0] + d, z + (i ? 6 : -6), i ? Math.PI : 0])); });
@@ -93,7 +93,7 @@
     const pl = new T.PlaneGeometry(17, 17); pl.rotateX(-Math.PI / 2); pl.translate(0, 0.16, 1.5);
     districts(SW);
     const LB = M.has('latarnia');
-    [[LB ? M.partGeo('latarnia', 'pole', 's') : l1.geo(), solid], [LB ? M.partGeo('latarnia', 'light', 'l') : l2.geo(), lampMat], [pl, poolMat]].forEach(([ge, mt], k) => { const q = new T.InstancedMesh(ge, mt, lp.length), m4 = new T.Matrix4(), qt = new T.Quaternion(); lp.forEach((l, i) => q.setMatrixAt(i, m4.compose(new T.Vector3(l[0], 0, l[1]), qt.setFromAxisAngle(new T.Vector3(0, 1, 0), l[2]), new T.Vector3(1, 1, 1)))); q.frustumCulled = false; q.castShadow = !k; if (k === 2) S.pool = q; scene.add(q); });
+    [[LB ? M.partGeo('latarnia', 'pole', 's') : l1.geo(), M.solidI], [LB ? M.partGeo('latarnia', 'light', 'l') : l2.geo(), lampMat], [pl, poolMat]].forEach(([ge, mt], k) => { const q = new T.InstancedMesh(ge, mt, lp.length), m4 = new T.Matrix4(), qt = new T.Quaternion(); lp.forEach((l, i) => q.setMatrixAt(i, m4.compose(new T.Vector3(l[0], 0, l[1]), qt.setFromAxisAngle(new T.Vector3(0, 1, 0), l[2]), new T.Vector3(1, 1, 1)))); q.frustumCulled = false; q.castShadow = !k; if (k === 2) S.pool = q; scene.add(q); });
   }
   // dzielnice: pole uprawne, dopóki rada miasta jej nie otworzy, potem chodniki, drzewa i działki
   function districts(SW) {
@@ -155,7 +155,7 @@
   }
   // wiele kopii tego samego modelu w jednym rysowaniu: L = [x, z, obrót, skala, y]
   function many(o, name, L, tint) {
-    window.ASSETS[name].parts.forEach((pt) => [['s', solid], ['g', glass], ['l', M.lightMat]].forEach(([k, mt]) => {
+    window.ASSETS[name].parts.forEach((pt) => [['s', M.solidI], ['g', M.glassI], ['l', M.lightI]].forEach(([k, mt]) => {
       const ge = M.partGeo(name, pt.n, k, tint); if (!ge) return; const q = new T.InstancedMesh(ge, mt, L.length), m4 = new T.Matrix4(), qt = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
       L.forEach((l, i) => q.setMatrixAt(i, m4.compose(new T.Vector3(l[0], l[4] || 0, l[1]), qt.setFromAxisAngle(up, l[2]), new T.Vector3(l[3], l[3], l[3])))); q.frustumCulled = false; q.receiveShadow = true; q.castShadow = k === 's'; o.add(q);
     }));
@@ -219,8 +219,9 @@
     return { h: (x, z) => { const k = at(x, z); return k < 0 ? 0 : H[k]; }, n: (x, z) => { const k = at(x, z); return k < 0 ? [0, 1, 0] : [NX[k * 3], NX[k * 3 + 1], NX[k * 3 + 2]]; }, max: (x, z, r) => { let m = 0; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const k = at(x + i, z + j); if (k >= 0) m = Math.max(m, H[k]); else m = 99; } return m; } };
   }
   function extras(b, pl, ry) {
-    const I = pl.imp, B = M.building(pl.type, pl.vr), W = B.W, D = B.D, cx = B.cx, o = grp(), g = new G(), gl = new G(), li = new G(), R = rng(pl.vr + 5), F = heights(b), V3 = T.Vector3;
-    const e4 = new T.Euler(), q4 = new T.Quaternion(), one = new V3(1, 1, 1), at = (n, x, y, z, rot, sc, tint, lit) => { const m = new T.Matrix4().compose(new V3(x, y, z), rot && rot.isQuaternion ? rot : q4.setFromEuler(e4.set(0, rot || 0, 0)), one.clone().multiplyScalar(sc || 1)); window.ASSETS[n].parts.forEach((p) => { M.putM(g, n, p.n, 's', m, tint); M.putM(gl, n, p.n, 'g', m, tint, lit); M.putM(li, n, p.n, 'l', m, tint); }); };
+    const I = pl.imp, B = M.building(pl.type, pl.vr), W = B.W, D = B.D, cx = B.cx, o = grp(), g = new M.Bits(['s']), gp = new M.Bits(['g']), gl = new G(), li = new M.Bits(['l']), R = rng(pl.vr + 5), F = heights(b), V3 = T.Vector3;
+    const bit = (n, pn, m, tint, lit, mul) => { const c = (tint || []).map((q) => new T.Color(q)), e = { n, pn, m: m.clone(), tA: c[0] || null, tB: c[1] || null, lit, mul }; g.push(e); gp.push(e); li.push(e); };
+    const e4 = new T.Euler(), q4 = new T.Quaternion(), one = new V3(1, 1, 1), at = (n, x, y, z, rot, sc, tint, lit) => { const m = new T.Matrix4().compose(new V3(x, y, z), rot && rot.isQuaternion ? rot : q4.setFromEuler(e4.set(0, rot || 0, 0)), one.clone().multiplyScalar(sc || 1)); window.ASSETS[n].parts.forEach((p) => bit(n, p.n, m, tint, lit)); };
     if (I.foto) {
       let n = 0;
       for (let z = -12.5; z < 13 && n < 20; z += 2) for (let x = -12.5; x < 13 && n < 20; x += 2.5) {
@@ -233,7 +234,7 @@
     }
     if (I.winda) {
       const s = ry ? -1 : 1, c = [[s, 0], [-s, 0], [0, -1], [0, 1]].map(([i, j]) => { const x = i ? cx + i * (W / 2 + 1.05) : cx, z = j * (D / 2 + 1.05); return { i, j, x, z, h: F.h(i ? cx + i * (W / 2 - 0.9) : cx, j ? j * (D / 2 - 0.9) : 0), fit: Math.abs(x) < 13 && Math.abs(z) < 13 }; }).find((q) => q.fit && q.h > 4);
-      if (c) { const n = Math.max(1, Math.round((c.h + 0.6) / 3.2)), k = (c.h + 0.6) / (n * 3.2), rot = Math.atan2(c.i, c.j), m = new T.Matrix4(); for (let f = 0; f < n; f++) { m.compose(new V3(c.x, f * 3.2 * k, c.z), q4.setFromEuler(e4.set(0, rot, 0)), new V3(1, k, 1)); const nm = f ? 'winda_seg' : 'winda_dol'; M.putM(g, nm, 'body', 's', m); M.putM(gl, nm, 'body', 'g', m, null, 0.35); } at('winda_gora', c.x, c.h + 0.6, c.z, rot); at('winda_kabina', c.x, 3.2 * k * Math.floor(n * (0.3 + R() * 0.5)) + 0.3, c.z, rot); }
+      if (c) { const n = Math.max(1, Math.round((c.h + 0.6) / 3.2)), k = (c.h + 0.6) / (n * 3.2), rot = Math.atan2(c.i, c.j), m = new T.Matrix4(); for (let f = 0; f < n; f++) { m.compose(new V3(c.x, f * 3.2 * k, c.z), q4.setFromEuler(e4.set(0, rot, 0)), new V3(1, k, 1)); const nm = f ? 'winda_seg' : 'winda_dol'; bit(nm, 'body', m, null, 0.35); } at('winda_gora', c.x, c.h + 0.6, c.z, rot); at('winda_kabina', c.x, 3.2 * k * Math.floor(n * (0.3 + R() * 0.5)) + 0.3, c.z, rot); }
     }
     const used = [];
     if (I.garaz) { const c = [[-10.6, 10], [10.6, 10], [10.6, -10], [-10.6, -10]].map(([x, z], i) => ({ x, z, m: F.max(x, z, 2) + i * 0.05 })).sort((a, e) => a.m - e.m)[0]; used.push([c.x, c.z, 4.2]); at('zjazd', c.x, 0, c.z, c.z > 0 ? 0 : Math.PI); }
@@ -241,7 +242,7 @@
       const FL = ['#d4213d', '#f7c600', '#e88ac0', '#8a5ac8'], big = pl.vr % 2 ? 'pergola' : 'fontanna'; let n = 0;
       for (let k = 0; k < 220 && n < 11; k++) {
         const x = (R() - 0.5) * 25, z = (R() - 0.5) * 25, r = n ? 1 : 2; if (F.max(x, z, r) > 0.16 || used.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + r + 0.4)) { if (!n && k > 90) n = 1; continue; } used.push([x, z, r + 0.4]);
-        const f = z > 0 ? 0 : Math.PI; if (!n) at(big, x, 0, z, f, 1, [FL[pl.vr % 4]]); else if (n < 6) { const t = n % 2 ? 'drzewo_a' : 'drzewo_b', sc = 0.8 + R() * 0.4, m = new T.Matrix4().compose(new V3(x, 0, z), q4.setFromEuler(e4.set(0, R() * 6, 0)), new V3(sc, sc, sc)); if (M.has(t)) { M.putM(g, t, 'trunk', 's', m); const a = g.c.length; M.putM(g, t, 'crown', 's', m); const c = new T.Color(n % 3 ? '#5d8c3a' : '#6c9a41'); for (let i = a; i < g.c.length; i += 3) { g.c[i] *= c.r; g.c[i + 1] *= c.g; g.c[i + 2] *= c.b; } } } else if (n < 9) at('rabata', x, 0, z, R() * 6, 0.95, [FL[(n + pl.vr) % 4]]); else at('lawka', x, 0, z, f);
+        const f = z > 0 ? 0 : Math.PI; if (!n) at(big, x, 0, z, f, 1, [FL[pl.vr % 4]]); else if (n < 6) { const t = n % 2 ? 'drzewo_a' : 'drzewo_b', sc = 0.8 + R() * 0.4, m = new T.Matrix4().compose(new V3(x, 0, z), q4.setFromEuler(e4.set(0, R() * 6, 0)), new V3(sc, sc, sc)); if (M.has(t)) { bit(t, 'trunk', m); bit(t, 'crown', m, null, 0, new T.Color(n % 3 ? '#5d8c3a' : '#6c9a41')); } } else if (n < 9) at('rabata', x, 0, z, R() * 6, 0.95, [FL[(n + pl.vr) % 4]]); else at('lawka', x, 0, z, f);
         n++;
       }
     }
@@ -250,7 +251,7 @@
       const C = '#ffe6b0', hs = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([i, j]) => ({ i, j, h: F.h(cx + i * (W / 2 - 0.8), j * (D / 2 - 0.8)) }));
       hs.forEach((q, k) => { if (q.h < 3) return; gl.box(cx + q.i * (W / 2 + 0.12), 0.5, q.j * (D / 2 + 0.12), 0.24, q.h - 0.5, 0.24, C, { p: 1.5 }); at('reflektor', cx + q.i * (W / 2 - 0.6), 0.05, q.j * Math.min(13.4, D / 2 + 1.3), q.j > 0 ? 0 : Math.PI); const e = hs[(k + 1) % 4]; if (Math.abs(e.h - q.h) < 0.3) { const y = q.h - 0.3; if (q.j === e.j) gl.box(cx, y, q.j * (D / 2 + 0.14), W, 0.22, 0.2, C, { p: 1.5 }); else gl.box(cx + q.i * (W / 2 + 0.14), y, 0, 0.2, 0.22, D, C, { p: 1.5 }); } });
     }
-    if (!g.empty) o.add(g.mesh()); if (!gl.empty) o.add(gl.mesh(glass, false)); if (!li.empty) o.add(li.mesh(M.lightMat, false)); return o;
+    if (!g.empty) o.add(g.mesh()); if (!gp.empty) o.add(gp.mesh(glass, false)); if (!gl.empty) o.add(gl.mesh(glass, false)); if (!li.empty) o.add(li.mesh(M.lightMat, false)); return o;
   }
 
   // ---------- niebo i światło ----------
@@ -279,7 +280,7 @@
     let fl = 0; if (w === 'burza') { S.fl = (S.fl || 0) - dt; if (S.fl < -4 && Math.random() < dt * 0.35) S.fl = 0.22; fl = S.fl > 0 ? (Math.random() * 3) : 0; }
     sun.color.copy(L.c); sun.intensity = lerp(a.i, b.i, k) * (1 - L.gloom * 0.72) + fl; hemi.color.copy(L.h); hemi.intensity = lerp(a.hi, b.hi, k) * (1 + L.gloom * 0.12);
     sky.material.uniforms.top.value.copy(L.top); sky.material.uniforms.hor.value.copy(L.hor); sky.material.uniforms.sd.value.copy(L.dir); sky.material.uniforms.sc.value.copy(L.c).multiplyScalar((1 - L.gloom) * (1 - n * 0.75)); scene.fog.color.copy(L.hor);
-    U.night.value = smooth(n, 0.25, 0.9); U.snow.value = L.snow; glass.envMapIntensity = lerp(1.15, 0.12, n) * (1 - L.gloom * 0.3); if (seaMat) seaMat.envMapIntensity = glass.envMapIntensity * 0.75; lampMat.color.set('#cfd2d2').lerp(new T.Color('#ffdca0').multiplyScalar(1.6), U.night.value); poolMat.opacity = U.night.value * 0.5; S.pool.visible = poolMat.opacity > 0.01;
+    U.night.value = smooth(n, 0.25, 0.9); U.snow.value = L.snow; glass.envMapIntensity = lerp(1.15, 0.12, n) * (1 - L.gloom * 0.3); M.glassC.envMapIntensity = M.glassI.envMapIntensity = glass.envMapIntensity; if (seaMat) seaMat.envMapIntensity = glass.envMapIntensity * 0.75; lampMat.color.set('#cfd2d2').lerp(new T.Color('#ffdca0').multiplyScalar(1.6), U.night.value); poolMat.opacity = U.night.value * 0.5; S.pool.visible = poolMat.opacity > 0.01;
     const mo = state ? Sim.dateOf(state.day).getUTCMonth() : 4, cr = mo >= 8 && mo <= 10 ? '#ffc07a' : mo === 11 || mo <= 1 ? '#b9a99a' : mo <= 3 ? '#e6ff9e' : '#ffffff'; crownMat.color.lerp(new T.Color(cr), Math.min(1, dt));
     grass.color.copy(S.tint).lerp(new T.Color('#f4e2b8'), mo >= 9 || mo <= 1 ? 0.5 : 0);
     clouds.children.forEach((c) => { c.position.x += dt * c.userData.v; if (c.position.x > 950) c.position.x = -950; c.visible = c.position.distanceToSquared(cam.position) > 230 * 230; }); { const far = S.walk ? 0 : Math.max(0, ctl.d - 200) + ctl.y * 0.6; scene.fog.near = 260 + far; scene.fog.far = 760 + far * 1.2; } clouds.children[0].material.emissiveIntensity = 0.5 * (1 - n * 0.93) * (1 - L.gloom * 0.5); clouds.children[0].material.color.copy(L.hor).lerp(new T.Color('#ffffff'), 0.7 * (1 - n)).multiplyScalar(1 - L.gloom * 0.3 - n * 0.35);
@@ -292,11 +293,12 @@
   }
 
   // ---------- baza firmy ----------
-  let hq = null, hqSig = '';
+  let hq = null, hqSig = '', hqSt = {}, hqPk = null;
   function buildHQ(s) {
     const st = Object.keys(MAT).map((k) => Math.min(5, Math.ceil(s.stock[k] / 14)));
     const parked = s.mach.filter((m) => !m.site).map((m) => m.k);
-    const sig = JSON.stringify([s.upg, st, parked, s.name]); if (sig === hqSig) return; hqSig = sig;
+    // zapasy i zaparkowany sprzęt zmieniają się co chwilę, więc wymieniamy tylko je, a nie całą bazę
+    const sig = JSON.stringify([s.upg, s.name]); if (sig === hqSig) { stock(s, st); park(parked); return; } hqSig = sig; hqSt = {}; hqPk = null;
     if (hq) dispose(hq); hq = grp(scene); hq.position.set(BASE.x, 0, BASE.z);
     const g = new G(), u = s.upg, AC = '#f7c600', L = [], P2 = Math.PI / 2;
     g.quad([-28, 0.01, 28], [28, 0.01, 28], [28, 0.01, -28], [-28, 0.01, -28], '#8e8c86'); g.box(-14, 0, 15, 20, 0.06, 17, '#9d9a92'); for (let i = 0; i < 4; i++) g.box(-24.5 + i * 5, 0.06, 23, 0.14, 0.02, 5.4, '#f2f0ea'); hq.add(g.mesh());
@@ -312,16 +314,23 @@
     // kontenery socjalne, warsztat
     for (let i = 0; i <= u.socjal; i++) L.push(['baza_kontener', 22.8, Math.floor(i / 3) * 2.64, -22 + (i % 3) * 6, 0, 1, [i % 2 ? '#4d9be0' : '#f2f0ea']]);
     if (u.warsztat) L.push(['baza_warsztat', 21.6, 0, 4]);
-    // zapasy na placu
-    const X0 = [1.5, 5.4, 9.2, 1.5, 5.4, 9.2, 13], Z0 = [-22, -21, -21, -13.4, -13.4, -13.4, -21], fx = mx + mw / 2 > -1 ? 2.4 : 0, nm = { beton: 'zapas_beton', stal: 'zapas_stal', cegla: 'paleta', drewno: 'zapas_drewno', dach: 'zapas_dach', inst: 'zapas_okna', wyk: 'zapas_wyk' };
-    Object.keys(MAT).forEach((k, i) => { const x = X0[i] + fx, z = Z0[i]; if (k === 'beton') { for (let q = 0; q < Math.ceil(st[i] / 2); q++) L.push([nm[k], x, 0, z + q * 2.7]); return; } const big = k === 'stal' || k === 'drewno'; for (let q = 0; q < st[i]; q++) L.push([nm[k], x + (big ? 0 : (q % 2) * 1.6 - 0.5), big ? q * (k === 'stal' ? 0.52 : 0.02) + (k === 'drewno' ? Math.floor(q / 2) * 1.3 : 0) : 0, z + (big ? (k === 'drewno' ? (q % 2) * 0 : 0) : Math.floor(q / 2) * 1.7), k === 'drewno' && q % 2 ? 0.03 : 0]); });
-    hq.add(M.kit(L));
+    hqX = mx + mw / 2 > -1 ? 2.4 : 0; hq.add(M.kit(L)); stock(s, st); park(parked);
+  }
+  // zapasy na placu
+  let hqX = 0;
+  function stock(s, st) {
+    const X0 = [1.5, 5.4, 9.2, 1.5, 5.4, 9.2, 13], Z0 = [-22, -21, -21, -13.4, -13.4, -13.4, -21], fx = hqX, nm = { beton: 'zapas_beton', stal: 'zapas_stal', cegla: 'paleta', drewno: 'zapas_drewno', dach: 'zapas_dach', inst: 'zapas_okna', wyk: 'zapas_wyk' };
+    Object.keys(MAT).forEach((k, i) => { if (hqSt[k] && hqSt[k].n === st[i]) return; if (hqSt[k] && hqSt[k].o) dispose(hqSt[k].o); const L = [], x = X0[i] + fx, z = Z0[i]; hqSt[k] = { n: st[i], o: null }; if (k === 'beton') { for (let q = 0; q < Math.ceil(st[i] / 2); q++) L.push([nm[k], x, 0, z + q * 2.7]); } const big = k === 'stal' || k === 'drewno'; if (k !== 'beton') for (let q = 0; q < st[i]; q++) L.push([nm[k], x + (big ? 0 : (q % 2) * 1.6 - 0.5), big ? q * (k === 'stal' ? 0.52 : 0.02) + (k === 'drewno' ? Math.floor(q / 2) * 1.3 : 0) : 0, z + (big ? (k === 'drewno' ? (q % 2) * 0 : 0) : Math.floor(q / 2) * 1.7), k === 'drewno' && q % 2 ? 0.03 : 0]); if (L.length) hq.add(hqSt[k].o = M.kit(L)); });
+  }
+  function park(parked) {
+    const sg = parked.slice(0, 8).join(); if (hqPk && hqPk.sg === sg) return; if (hqPk) dispose(hqPk.o); hqPk = { sg, o: grp(hq) };
     const mk = { koparka: () => M.excavator(), pompa: () => M.mixer(), tir: () => M.truck('#2c6fb0', 'flat'), zuraw: () => { const q = new G(), r = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -Math.PI / 2), one = new T.Vector3(1, 1, 1); for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) M.putM(q, 'zuraw', 'seg', 's', new T.Matrix4().compose(new T.Vector3(-4 + i * 2, k < 2 ? 0.8 : 2.5, k < 2 ? k * 1.8 - 0.9 : 0), r, one)); return q.mesh(); }, ruszt: () => M.kit(Array.from({ length: 12 }, (x, i) => ['rusztowanie', (i % 2) * 2.7 - 1.35, Math.floor(i / 2) * 0.26, 0, 0, [1, 0.12, 1]])) };
-    parked.slice(0, 8).forEach((k, i) => { const m = mk[k](); m.position.set(-4 + (i % 4) * 6.4, 0, 3 + Math.floor(i / 4) * 9); m.rotation.y = -Math.PI / 2; if (m.userData.anim) m.userData.anim(m.userData, 0, false); hq.add(m); });
+    parked.slice(0, 8).forEach((k, i) => { const m = mk[k](); m.position.set(-4 + (i % 4) * 6.4, 0, 3 + Math.floor(i / 4) * 9); m.rotation.y = -Math.PI / 2; if (m.userData.anim) m.userData.anim(m.userData, 0, false); hqPk.o.add(m); });
   }
 
-  // brygadzista ma niebieską kamizelkę i biały kask
-  const man = (w, i) => (w.fore ? M.person('#2c6fb0', '#ffffff') : M.person(i % 3 ? '#e8601f' : '#d7df2a', TRADE[w.trade].c));
+  // brygadzista ma niebieską kamizelkę i biały kask; postać to same dane, rysuje ją wspólna brygada (drawCrew)
+  const CC = {}, colOf = (h) => CC[h] || (CC[h] = new T.Color(h)), limb = () => ({ rotation: { z: 0 } });
+  const man = (w, i) => ({ position: new T.Vector3(), rotation: { y: 0 }, a: colOf(w.fore ? '#2c6fb0' : i % 3 ? '#e8601f' : '#d7df2a'), b: colOf(w.fore ? '#ffffff' : TRADE[w.trade].c), userData: { al: limb(), ar: limb(), ll: limb(), lr: limb() } });
   const withFore = (p, L) => (!p.firm && Sim.foreAt(state, p) ? [{ fore: 1, trade: 'fore' }].concat(L) : L);
 
   // ---------- plac budowy ----------
@@ -350,7 +359,7 @@
         const all = this.b.steps.filter((x) => x.st === s.k);
         if (s.done >= 1) {
           dispose(v.g); v.g = grp(this.o); v.full = true; this.drop = this.drop.filter((d) => d.k !== s.k);
-          const a = new G(), b = new G(); all.forEach((x) => { if (!x.raw) { a.add(x.s); b.add(x.g); } }); if (!a.empty) v.g.add(a.mesh()); if (!b.empty) v.g.add(b.mesh(glass, false)); this.b.signs.forEach((q) => { if (q.st === s.k) v.g.add(M.signMesh(q)); });
+          const rd = all.filter((x) => !x.raw), a = M.joined(rd.map((x) => x.s)), b = M.joined(rd.map((x) => x.g), glass, false); if (a) v.g.add(a); if (b) v.g.add(b); this.b.signs.forEach((q) => { if (q.st === s.k) v.g.add(M.signMesh(q)); });
         } else {
           all.forEach((x, i) => { if (v.m[i] || s.done < x.at + 0.004) return; const g = v.m[i] = grp(v.g); if (!x.s.empty) g.add(x.s.mesh()); if (!x.g.empty) g.add(x.g.mesh(glass, false)); if (!first) { g.position.y = 2.4; this.drop.push({ g, t: 0, k: s.k }); } });
           this.b.signs.forEach((q, i) => { if (q.st === s.k && s.done > q.at && !v.m['s' + i]) v.g.add(v.m['s' + i] = M.signMesh(q)); });
@@ -376,7 +385,7 @@
       if (run && S.speed && cur === 'ziemne' && Math.random() < dt * 5) puff(this.o, (Math.random() - 0.5) * this.b.W, 0, (Math.random() - 0.3) * this.b.D, 1);
       // ludzie
       const crew = p.firm ? Array.from({ length: p.men }, (x, i) => ({ trade: i % 3 ? STAGE[cur].trade : 'ziemia' })) : withFore(p, state.workers.filter((w) => w.site === p.id && !w.sick).slice(0, 11)), sig = crew.map((w) => w.trade).join();
-      if (sig !== this.sig) { this.sig = sig; this.men.forEach((m) => dispose(m.o)); this.men = crew.map((w, i) => { const o = man(w, i); const m = { o, x: (this.R() - 0.5) * 22, z: 9 + this.R() * 3, y: 0, w: 0, ph: this.R() * 6, up: false }; o.position.set(m.x, 0, m.z); this.o.add(o); this.aim(m); return m; }); }
+      if (sig !== this.sig) { this.sig = sig; this.men = crew.map((w, i) => { const o = man(w, i); const m = { o, x: (this.R() - 0.5) * 22, z: 9 + this.R() * 3, y: 0, w: 0, ph: this.R() * 6, up: false }; o.position.set(m.x, 0, m.z); this.aim(m); return m; }); }
       const top = FH[p.type] ? Math.floor(Math.min(0.999, ko) * TYPE[p.type].floors + 0.22) * FH[p.type] + 0.15 : 0.15;
       this.men.forEach((m) => {
         const u = m.o.userData, sp = run ? Math.max(0.4, Math.min(1.6, S.speed * 0.8)) : S.speed ? 0.5 : 0; m.ph += dt * 8 * sp;
@@ -388,7 +397,7 @@
       return run;
     }
     aim(m) { const b = this.b, r = Math.random; if (r() < 0.5) { m.tx = b.cx + (r() - 0.5) * (b.W - 1.6); m.tz = (r() - 0.5) * (b.D - 1.6); } else { const s = r() < 0.5 ? 1 : -1; if (r() < 0.6) { m.tx = b.cx + (r() - 0.5) * b.W; m.tz = s * Math.min(12.4, b.D / 2 + 1.2 + r() * 2); } else { m.tx = clamp(b.cx + s * (b.W / 2 + 1 + r()), -12.6, 12.6); m.tz = (r() - 0.5) * b.D; } } }
-    kill() { this.men.forEach((m) => dispose(m.o)); dispose(this.o); }
+    kill() { dispose(this.o); }
   }
 
   // ---------- wielka inwestycja: model z Blendera odsłaniany od dołu ----------
@@ -416,7 +425,7 @@
       this.pl[0].constant = f >= 1 ? 1e4 : 0.06 + f * (this.H + 0.5); this.model.visible = f > 0.002;
       this.cr.forEach((c) => { c.visible = pr < 0.93; if (c.visible) { c.userData.tgt = Math.min(f * this.H, c.userData.H - 8); c.userData.anim(c.userData, dt * S.speed, run); } });
       const crew = p.firm ? Array.from({ length: p.men }, () => ({ trade: 'mur' })) : withFore(p, state.workers.filter((w) => w.site === p.id && !w.sick).slice(0, 16)), sig = crew.map((w) => w.trade).join();
-      if (sig !== this.sig) { this.sig = sig; this.men.forEach((m) => dispose(m.o)); this.men = crew.map((w, i) => { const o = man(w, i); const m = { o, x: (this.R() - 0.5) * 90, z: (this.R() - 0.5) * 80, ph: this.R() * 6, w: 0 }; o.position.set(m.x, 0, m.z); this.o.add(o); this.aim(m); return m; }); }
+      if (sig !== this.sig) { this.sig = sig; this.men = crew.map((w, i) => { const o = man(w, i); const m = { o, x: (this.R() - 0.5) * 90, z: (this.R() - 0.5) * 80, ph: this.R() * 6, w: 0 }; o.position.set(m.x, 0, m.z); this.aim(m); return m; }); }
       const sp = run ? Math.max(0.4, Math.min(1.6, S.speed * 0.8)) : S.speed ? 0.5 : 0;
       this.men.forEach((m) => {
         const u = m.o.userData; m.ph += dt * 8 * sp;
@@ -428,7 +437,16 @@
       return run;
     }
     aim(m) { m.tx = (Math.random() - 0.5) * 104; m.tz = (Math.random() - 0.5) * 90; }
-    kill() { this.men.forEach((m) => dispose(m.o)); dispose(this.o); Object.values(this.mats).forEach((m) => m.dispose()); }
+    kill() { dispose(this.o); Object.values(this.mats).forEach((m) => m.dispose()); }
+  }
+
+  // Shader „odsłanianego” modelu wielkiej inwestycji kompilował się dopiero przy starcie jej budowy i zatrzymywał grę na ułamek sekundy.
+  // Rysujemy więc raz maleńki trójkąt pod ziemią na starcie, a materiały zostawiamy, żeby shader nie zniknął z końcem budowy.
+  let warm = null;
+  function warmUp() {
+    warm = grp(scene); warm.userData.n = 3; const pl = [new T.Plane(new T.Vector3(0, -1, 0), 1e4)], g = new G(); g.tri([0, -60, 0], [0.01, -60, 0], [0, -60, 0.01], '#777777'); const ge = g.geo();
+    [M.solid, M.glass, M.lightMat].forEach((m) => { const q = new T.Mesh(ge, clipMat(m, pl)); warm.add(q); });
+    Life.warm(ge).forEach((q) => warm.add(q)); warm.children.forEach((q, i) => { q.frustumCulled = false; q.castShadow = i % 4 === 0; q.receiveShadow = true; });
   }
 
   // ---------- kurz i konfetti ----------
@@ -468,34 +486,134 @@
     peds.forEach((p) => { p.u = (p.u + p.d * dt * 1.3 + 232) % 232; const s = Math.floor(p.u / 58), k = p.u % 58 - 29; const q = [[k, -29, 0], [29, k, -Math.PI / 2], [-k, 29, Math.PI], [-29, -k, Math.PI / 2]][s]; p.o.position.set(p.x + q[0], 0.14, p.z + q[1]); p.o.rotation.y = q[2] + (p.d < 0 ? Math.PI : 0); p.ph += dt * 6; const a = Math.sin(p.ph) * 0.5, u = p.o.userData; u.ll.rotation.z = a; u.lr.rotation.z = -a; u.al.rotation.z = -a; u.ar.rotation.z = a; u.ar.children[1].visible = false; });
   }
 
+  // ---------- kopie: budynki, trawniki i robotnicy ----------
+  // Budynki jednego typu to jedna bryła rysowana wiele razy. Co klatkę wybieramy kopie widoczne w kamerze i osobno te,
+  // które rzucają cień w kadr, więc poza ekranem nic się nie rysuje.
+  const town = {}, fr = new T.Frustum(), frS = new T.Frustum(), pm = new T.Matrix4(), sph = new T.Sphere();
+  let castG = null;
+  function copies(geo, mat, cap, parent) { const m = new T.InstancedMesh(geo, mat, cap); m.frustumCulled = false; m.receiveShadow = true; m.count = 0; m.matrixAutoUpdate = false; (parent || scene).add(m); return m; }
+  class Town {
+    constructor(g) { this.g = g; this.L = []; this.cap = 0; this.dirty = true; this.see = new Uint8Array(0); }
+    room() {
+      if (this.L.length <= this.cap) return; this.drop(); const n = this.cap = Math.ceil(this.L.length * 1.5) + 4; this.see = new Uint8Array(n);
+      this.A = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.B = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4);
+      this.m = [[this.g.s, M.solidC], [this.g.g, M.glassC]].filter((q) => q[0]).map(([ge, mt]) => { ge.setAttribute('iA', this.A); ge.setAttribute('iB', this.B); return copies(ge, mt, n); });
+      if (this.g.s) { this.c = copies(this.g.s, M.solidC, n, castG); this.c.castShadow = true; }
+    }
+    drop() { (this.m || []).concat(this.c || []).forEach((m) => { m.parent.remove(m); m.dispose(); }); this.m = this.c = null; }
+    cull() {
+      this.room(); if (!this.m) return; let ch = this.dirty;
+      this.L.forEach((q, i) => { sph.center.set(q.x, q.y, q.z); sph.radius = q.r; const k = (fr.intersectsSphere(sph) ? 1 : 0) + (frS.intersectsSphere(sph) ? 2 : 0); if (this.see[i] !== k) { this.see[i] = k; ch = true; } });
+      if (!ch) return; this.dirty = false; let n = 0, c = 0;
+      this.L.forEach((q, i) => {
+        if (this.see[i] & 1) { this.m.forEach((m) => q.m.toArray(m.instanceMatrix.array, n * 16)); this.A.array.set(q.A, n * 4); this.B.array.set(q.B, n * 4); n++; }
+        if (this.c && this.see[i] & 2) q.m.toArray(this.c.instanceMatrix.array, c++ * 16);
+      });
+      this.m.forEach((m) => { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }); this.A.needsUpdate = this.B.needsUpdate = true; if (this.c) { this.c.count = c; this.c.visible = c > 0; this.c.instanceMatrix.needsUpdate = true; }
+    }
+  }
+  function addCopy(v, q, type, seed) {
+    const d = M.copyOf(type, seed); if (!d) return null; const t = town[d.key] || (town[d.key] = new Town(d.g)), bs = (d.g.s || d.g.g).boundingSphere, m = new T.Matrix4().makeRotationY(q.ry).setPosition(q.x, 0, q.z), c = bs.center.clone().applyMatrix4(m);
+    v.cp = { m, x: c.x, y: c.y, z: c.z, r: bs.radius + 1, A: [d.a.r, d.a.g, d.a.b, d.sd], B: [d.b.r, d.b.g, d.b.b, d.cr] }; v.tw = t; t.L.push(v.cp); t.dirty = true;
+    v.sg = d.signs.map((g) => { const e = sheetOf(g); if (!e) { v.o.add(M.signMesh(g)); return null; } const it = { m: new T.Matrix4().makeRotationY(q.ry + (g.ry || 0)).scale(new T.Vector3(g.w, g.h, 1)).setPosition(new T.Vector3(g.x, g.y, g.z).applyMatrix4(m)), u: e.u, p: e.p }; e.p.L.push(it); e.p.dirty = true; return it; }).filter(Boolean);
+    return d.g.body;
+  }
+  function killView(v) {
+    if (v.cp) { v.tw.L.splice(v.tw.L.indexOf(v.cp), 1); v.tw.dirty = true; }
+    if (v.sg) v.sg.forEach((g) => { g.p.L.splice(g.p.L.indexOf(g), 1); g.p.dirty = true; });
+    if (v.lawn) lawn.dirty = true; if (v.site) v.site.kill(); else dispose(v.o);
+  }
+  // szyldy: wszystkie napisy na budynkach leżą na kilku wspólnych arkuszach i rysują się razem
+  const SH = 2048, sheets = [], onSheet = {}; let blank = null;
+  function sheetOf(g) {
+    const key = [g.text, g.w, g.h, g.bg, g.fg].join('|'); if (onSheet[key]) return onSheet[key];
+    const c = M.signCanvas(g.text, g.w, g.h, g.bg, g.fg), w = c.width + 16, h = c.height + 16, fit = (p) => { if (p.x + w > SH) { p.x = 0; p.y += p.h; p.h = 0; } return p.y + h <= SH; };
+    let p = sheets.find(fit);
+    if (!p) {
+      if (sheets.length >= 8) return null; if (!blank) { blank = document.createElement('canvas'); blank.width = blank.height = SH; }
+      const t = new T.CanvasTexture(blank); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; R3.initTexture(t); p = { t, x: 0, y: 0, h: 0, L: [], cap: 0, dirty: true }; sheets.push(p);
+    }
+    // margines w kolorze tła, żeby z daleka sąsiednie napisy się nie mieszały
+    const b = document.createElement('canvas'); b.width = w; b.height = h; const x = b.getContext('2d'); x.fillStyle = g.bg; x.fillRect(0, 0, w, h); x.drawImage(c, 8, 8);
+    const src = new T.CanvasTexture(b); R3.copyTextureToTexture(new T.Vector2(p.x, SH - p.y - h), src, p.t);
+    const e = onSheet[key] = { p, u: [(p.x + 8) / SH, 1 - (p.y + 8 + c.height) / SH, c.width / SH, c.height / SH] }; p.x += w; p.h = Math.max(p.h, h); return e;
+  }
+  function drawSigns() {
+    sheets.forEach((p) => {
+      if (!p.dirty) return; p.dirty = false; const n = p.L.length;
+      if (n > p.cap) { if (p.m) { scene.remove(p.m); p.m.dispose(); p.m.geometry.dispose(); } p.cap = Math.ceil(n * 1.5) + 8; const g = new T.PlaneGeometry(1, 1); p.U = new T.InstancedBufferAttribute(new Float32Array(p.cap * 4), 4); g.setAttribute('iU', p.U); p.mat = p.mat || M.sheetMat(p.t); p.m = copies(g, p.mat, p.cap); p.m.receiveShadow = false; }
+      if (!p.m) return; p.L.forEach((q, i) => { q.m.toArray(p.m.instanceMatrix.array, i * 16); p.U.array.set(q.u, i * 4); }); p.m.count = n; p.m.visible = n > 0; p.m.instanceMatrix.needsUpdate = p.U.needsUpdate = true;
+    });
+  }
+  // nowe miasto albo wczytany zapis: arkusze zapełniamy od początku
+  function clearSheets() { sheets.forEach((p) => { p.x = p.y = p.h = 0; p.L.length = 0; p.dirty = true; }); for (const k in onSheet) delete onSheet[k]; }
+  // trawniki pod działkami w jednym rysowaniu
+  const lawn = { m: null, dirty: true };
+  function drawLawn() {
+    if (!lawn.m) { const g = flatShape(28, 28, [], grass).geometry; const gi = M.twin(grass); gi.customProgramCacheKey = grass.customProgramCacheKey; gi.color = grass.color; /* ten sam kolor, zmienia się z porą roku */ lawn.m = copies(g, gi, PLOT.length); }
+    if (!lawn.dirty) return; lawn.dirty = false; let n = 0;
+    views.forEach((v, i) => { if (!v || !v.lawn) return; const q = PLOT[i]; lawn.m.setMatrixAt(n++, pm.makeRotationY(q.ry).setPosition(q.x, 0, q.z)); }); lawn.m.count = n; lawn.m.instanceMatrix.needsUpdate = true;
+  }
+  // wszyscy robotnicy ze wszystkich budów: sześć części ciała, każda w jednym rysowaniu
+  const crew = { P: null, cap: 420 };
+  function drawCrew() {
+    if (!crew.P) { crew.A = new T.InstancedBufferAttribute(new Float32Array(crew.cap * 4), 4); crew.B = new T.InstancedBufferAttribute(new Float32Array(crew.cap * 4), 4); [crew.A, crew.B].forEach((a) => a.setUsage(T.DynamicDrawUsage)); crew.P = (M.crewParts() || []).map((q) => { q.g.setAttribute('iA', crew.A); q.g.setAttribute('iB', crew.B); q.m = copies(q.g, M.solidC, crew.cap); q.m.castShadow = true; q.m.instanceMatrix.setUsage(T.DynamicDrawUsage); q.k = q.n === 'tool' ? 'ar' : q.n; return q; }); }
+    let n = 0;
+    views.forEach((v, i) => {
+      if (!v || !v.site || !v.site.men.length) return; const q = PLOT[i], c = Math.cos(q.ry), s = Math.sin(q.ry); sph.center.set(q.x, 5, q.z); sph.radius = (q.r ? 85 : 24) + v.h; if (!fr.intersectsSphere(sph) && !frS.intersectsSphere(sph)) return;
+      v.site.men.forEach(({ o }) => {
+        if (n >= crew.cap) return; const p = o.position, x = q.x + p.x * c + p.z * s, z = q.z + p.z * c - p.x * s, yw = q.ry + o.rotation.y, cy = Math.cos(yw), sy = Math.sin(yw), j = n * 4;
+        for (const t of crew.P) {
+          const e = t.m.instanceMatrix.array, k = n * 16, l = o.userData[t.k], a = l ? l.rotation.z : 0, ca = Math.cos(a), sa = Math.sin(a);
+          e[k] = ca * cy; e[k + 1] = sa; e[k + 2] = -ca * sy; e[k + 3] = 0; e[k + 4] = -sa * cy; e[k + 5] = ca; e[k + 6] = sa * sy; e[k + 7] = 0; e[k + 8] = sy; e[k + 9] = 0; e[k + 10] = cy; e[k + 11] = 0;
+          e[k + 12] = x + t.o[0] * cy + t.o[2] * sy; e[k + 13] = p.y + t.o[1]; e[k + 14] = z + t.o[2] * cy - t.o[0] * sy; e[k + 15] = 1;
+        }
+        const A = crew.A.array, B = crew.B.array; A[j] = o.a.r; A[j + 1] = o.a.g; A[j + 2] = o.a.b; B[j] = o.b.r; B[j + 1] = o.b.g; B[j + 2] = o.b.b; n++;
+      });
+    });
+    const part = (a) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
+    crew.P.forEach((q) => { q.m.count = n; q.m.visible = n > 0; if (n) part(q.m.instanceMatrix); }); if (n) { part(crew.A); part(crew.B); }
+  }
+  function drawCopies() {
+    fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const c = sun.shadow.camera; c.position.copy(sun.position); c.lookAt(sun.target.position); c.updateMatrixWorld(); frS.setFromProjectionMatrix(pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+    for (const k in town) town[k].cull(); drawSigns(); drawLawn(); drawCrew();
+  }
+
   // ---------- synchronizacja ze stanem gry ----------
   function sync(s, dt) {
     setCity(s.city || 'debowiec'); districtState(s.distOpen || 1);
+    const t0 = performance.now();
     s.plots.forEach((pl, i) => {
+      const w = views[i]; if (w && !w.site && w.st === pl.st && w.imp === pl.imp && w.land === pl.land && w.ty === pl.type + pl.vr) return;
       const p = pl.st === 'site' ? s.projects.find((x) => x.id === pl.pid) : pl.st === 'rival' ? (s.rivals || []).find((x) => x.id === pl.rid) : null;
       const sig = pl.st === 'site' ? 's' + pl.pid : pl.st === 'rival' ? 'r' + pl.rid : pl.st === 'built' ? 'b' + pl.type + pl.vr + (pl.imp ? Object.keys(pl.imp).sort().join('') : '') : pl.st + (pl.vr || '') + (pl.land ? 'L' : '');
       let v = views[i];
       if (!v || v.sig !== sig) {
-        if (v) { if (v.site) v.site.kill(); else dispose(v.o); }
-        v = views[i] = { sig, h: 5 };
+        // ulepszenie wielu budynków naraz: przebudowa po kilka na klatkę, do tego czasu widać poprzedni wygląd
+        if (v && v.b && pl.st === 'built' && v.ty === pl.type + pl.vr) { if (performance.now() - t0 > 6) return; }
+        if (v) killView(v);
+        v = views[i] = { sig, h: 5, st: pl.st, id: p ? p.id : 0, ty: pl.type + pl.vr, imp: pl.imp, land: pl.land };
         if (p) { v.site = TYPE[p.type].mega ? new MegaSite(p) : new Site(p); v.h = v.site.b.H; } else {
           const q = PLOT[i]; v.o = grp(scene); v.o.position.set(q.x, 0, q.z); v.o.rotation.y = q.ry;
           if (pl.mega) {
             const pz = flatShape(118, 104, [], grass); pz.position.y = -0.03; v.o.add(pz);
             if (pl.st === 'built') { const b = M.asset(pl.type, { lit: 0.6 }); v.o.add(b); v.b = b; v.h = new T.Box3().setFromObject(b).max.y; }
             else { const g = new G(); [[-57, -50], [57, -50], [-57, 50], [57, 50]].forEach(([x, z]) => { g.box(x, 0, z, 0.25, 1.4, 0.25, '#d4213d'); }); g.box(13.4, 0, 50.4, 0.15, 4.6, 0.15, '#8d9194'); g.box(18.6, 0, 50.4, 0.15, 4.6, 0.15, '#8d9194'); v.o.add(g.mesh()); const t = M.sign(_('TEREN INWESTYCYJNY MIASTA') + '\n' + TYPE[pl.mega].n, 5.2, 2.2, '#f2f0ea', '#17181a'); t.position.set(16, 3.3, 50.5); v.o.add(t); v.h = 5; }
-          } else v.o.add(flatShape(28, 28, [], grass));
-          if (pl.mega) { /* gotowe */ } else if (pl.st === 'built') { const b = M.finished(pl.type, pl.vr); v.o.add(b); v.b = b; v.h = b.userData.H; if (pl.imp) v.o.add(extras(b, pl, q.ry)); } else if (pl.st === 'ruin') v.o.add(M.finished('ruin', pl.vr || 1));
+          } else { v.lawn = true; lawn.dirty = true; }
+          if (pl.mega) { /* gotowe */ } else if (pl.st === 'built') { const b = addCopy(v, q, pl.type, pl.vr) || M.finished(pl.type, pl.vr); if (!v.cp) v.o.add(b); v.b = b; v.h = b.userData.H; if (pl.imp) v.o.add(extras(b, pl, q.ry)); } else if (pl.st === 'ruin') { if (!addCopy(v, q, 'ruin', pl.vr || 1)) v.o.add(M.finished('ruin', pl.vr || 1)); }
           else { const R = rng(i + 3), L = []; for (let k = 0; k < 8; k++) L.push(['krzak', -12 + R() * 24, 0, -12 + R() * 22, R() * 6, 0.6 + R() * 0.7]); L.push(['tabliczka', 10.8, 0, 12]); if (R() < 0.6) L.push([R() < 0.5 ? 'drzewo_a' : 'drzewo_b', -10 + R() * 4, 0, -9, R() * 6, 1 + R() * 0.5]); if (R() < 0.35) L.push(['glaz', 6 + R() * 5, 0, -8 + R() * 6, R() * 6, 0.5]); v.o.add(M.kit(L)); const t = pl.land ? M.sign(_('TWOJA DZIAŁKA'), 2.8, 0.9, '#1f8f6a', '#ffffff') : M.sign(_f('DZIAŁKA {0}', i + 1), 2.8, 0.9, '#f2f0ea', '#17181a'); t.position.set(10.8, 1.6, 12.04); v.o.add(t); }
+          // gotowa działka się nie rusza, więc jej macierze liczymy raz (oprócz wielkich obiektów, gdzie jeździ np. pociąg)
+          if (!pl.mega) { v.o.updateMatrixWorld(true); v.o.matrixWorldAutoUpdate = false; }
         }
       }
       if (v.site && p) { v.site.p = p; v.site.update(dt); }
     });
-    for (let i = s.plots.length; i < views.length; i++) { const v = views[i]; if (v) { if (v.site) v.site.kill(); else dispose(v.o); } }
+    for (let i = s.plots.length; i < views.length; i++) { if (views[i]) killView(views[i]); }
     views.length = Math.min(views.length, s.plots.length);
     buildHQ(s);
   }
-  function reset() { S.dn = 0; Life.reset(); views.forEach((v) => { if (v.site) v.site.kill(); else dispose(v.o); }); views.length = 0; hqSig = ''; for (let i = cars.length - 1; i >= 0; i--) if (cars[i].truck) { dispose(cars[i].o); cars.splice(i, 1); } }
+  function reset() { S.dn = 0; Life.reset(); views.forEach(killView); views.length = 0; clearSheets(); hqSig = ''; for (let i = cars.length - 1; i >= 0; i--) if (cars[i].truck) { dispose(cars[i].o); cars.splice(i, 1); } }
 
   // ---------- kamera i sterowanie ----------
   const ray = new T.Raycaster(), box = new T.Box3(), hit = new T.Vector3();
@@ -554,21 +672,23 @@
     S.walk = on; ctl.gy = ctl.y = 0; if (on) { const p = i === undefined || i === 'base' || i < 0 ? { x: BASE.x + 8, z: BASE.z + 14, ry: 0 } : PLOT[i]; const f = p.ry ? -1 : 1; wk.x = p.x + (p.x === BASE.x + 8 ? 0 : 6.8 * f); wk.z = p.z + 15.5 * f; wk.yaw = p.ry; if (p.r) { wk.x = p.x + Math.sin(p.ry) * (p.r - 4); wk.z = p.z + Math.cos(p.ry) * (p.r - 4); } wk.pitch = 0.06; wk.y = wk.gy = 1.75; } else { ctl.gx = ctl.x = wk.x; ctl.gz = ctl.z = wk.z; }
   }
   const pv = new T.Vector3();
-  function project(i, up) { const o = i && typeof i === 'object', p = o ? i : i === 'base' ? BASE : PLOT[i]; pv.set(p.x, (o ? 0 : views[i] ? views[i].h : 6) + (up || 3), p.z); const d = pv.distanceTo(cam.position); pv.project(cam); return { x: (pv.x + 1) / 2 * canvas.clientWidth, y: (1 - pv.y) / 2 * canvas.clientHeight, ok: pv.z < 1 && Math.abs(pv.x) < 1.05 && Math.abs(pv.y) < 1.05, d }; }
+  function project(i, up) { const o = i && typeof i === 'object', p = o ? i : i === 'base' ? BASE : PLOT[i]; pv.set(p.x, (o ? 0 : views[i] ? views[i].h : 6) + (up || 3), p.z); const d = pv.distanceTo(cam.position); pv.project(cam); return { x: (pv.x + 1) / 2 * S.vw, y: (1 - pv.y) / 2 * S.vh, ok: pv.z < 1 && Math.abs(pv.x) < 1.05 && Math.abs(pv.y) < 1.05, d }; }
 
   // ---------- start ----------
   function init(cv) {
-    canvas = cv; R3 = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R3.shadowMap.enabled = true; R3.localClippingEnabled = true; R3.shadowMap.type = T.PCFSoftShadowMap; R3.toneMapping = T.ACESFilmicToneMapping; R3.toneMappingExposure = 0.92;
+    canvas = cv; R3 = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R3.debug.checkShaderErrors = false; /* odczyt dziennika shadera wstrzymuje klatkę, aż karta skończy kompilować */ R3.shadowMap.enabled = true; R3.localClippingEnabled = true; R3.shadowMap.type = T.PCFSoftShadowMap; R3.toneMapping = T.ACESFilmicToneMapping; R3.toneMappingExposure = 0.92;
     scene = new T.Scene(); scene.fog = new T.Fog('#cfe0ea', 260, 760); cam = new T.PerspectiveCamera(40, 1, 1, 1600);
     sun = new T.DirectionalLight('#fff', 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.near = 20; sun.shadow.camera.far = 480; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12; hemi = new T.HemisphereLight('#cfe0f0', '#8a7a5c', 1.5); scene.add(sun, sun.target, hemi);
     sky = new T.Mesh(new T.SphereGeometry(1200, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new T.Color('#3f87cc') }, hor: { value: new T.Color('#c6deec') }, sd: { value: new T.Vector3(0.4, 0.6, 0.4) }, sc: { value: new T.Color('#fff') } },
       vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;uniform vec3 top,hor,sd,sc;void main(){vec3 n=normalize(d);float h=clamp(n.y,0.,1.);vec3 c=mix(hor,top,pow(h,.55));float s=max(dot(n,sd),0.);c+=sc*(pow(s,900.)*3.+pow(s,24.)*.22+pow(s,4.)*.08);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
-    const es = new T.Scene(); es.add(sky); const ground = new T.Mesh(new T.CircleGeometry(900, 24), new T.MeshBasicMaterial({ color: '#6c6f62' })); ground.rotation.x = -Math.PI / 2; ground.position.y = -8; es.add(ground); const pm = new T.PMREMGenerator(R3); const tm = R3.toneMapping; R3.toneMapping = T.NoToneMapping; glass.envMap = pm.fromScene(es, 0.02, 1, 2000).texture; R3.toneMapping = tm; scene.add(sky);
+    const es = new T.Scene(); es.add(sky); const ground = new T.Mesh(new T.CircleGeometry(900, 24), new T.MeshBasicMaterial({ color: '#6c6f62' })); ground.rotation.x = -Math.PI / 2; ground.position.y = -8; es.add(ground); const pm = new T.PMREMGenerator(R3); const tm = R3.toneMapping; R3.toneMapping = T.NoToneMapping; glass.envMap = M.glassC.envMap = M.glassI.envMap = pm.fromScene(es, 0.02, 1, 2000).texture; R3.toneMapping = tm; scene.add(sky);
     clouds = grp(scene); const cm = new T.MeshLambertMaterial({ color: '#fff', emissive: '#ffffff', emissiveIntensity: 0.5, fog: false, transparent: true, opacity: 0.93 }), CR = rng(77);
     for (let i = 0; i < 13; i++) { const g = new G(), n = 4 + Math.floor(CR() * 4); for (let k = 0; k < n; k++) g.blob((k - n / 2) * 13 + CR() * 5, CR() * 4, CR() * 12, 9 + CR() * 9 * (1 - Math.abs(k - n / 2) / n), '#ffffff', 0.55, CR); const m = new T.Mesh(g.geo(), cm); const a = CR() * 6.28, d = 620 + CR() * 330; m.position.set(Math.cos(a) * d, 200 + CR() * 110, Math.sin(a) * d); if (Math.abs(m.position.z) < 520) m.position.z = (m.position.z < 0 ? -1 : 1) * (520 + Math.abs(m.position.z) * 0.6); m.userData.v = 1.2 + CR() * 1.5; clouds.add(m); }
     const mkp = (n, w, line) => { const a = [], R = rng(9); for (let i = 0; i < n; i++) { const x = (R() - 0.5) * w, y = R() * 45, z = (R() - 0.5) * w; [0, 45].forEach((o) => { a.push(x, y + o, z); if (line) a.push(x + 0.12, y + o + 1.5, z); }); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a, 3)); return g; };
     rain = new T.LineSegments(mkp(1700, 130, true), new T.LineBasicMaterial({ color: '#c8dbe8', transparent: true, opacity: 0.42, fog: false })); snow = new T.Points(mkp(1500, 130), new T.PointsMaterial({ color: '#ffffff', size: 0.42, transparent: true, opacity: 0.9, map: glow(), depthWrite: false })); [rain, snow].forEach((q) => { q.userData.o = 0; q.visible = false; q.frustumCulled = false; scene.add(q); });
-    world(); traffic(); initPuffs();
+    // bryły rzucające cień istnieją tylko na czas rysowania mapy cieni
+    castG = grp(scene); castG.visible = false; const sr = R3.shadowMap.render; R3.shadowMap.render = (...a) => { castG.visible = true; try { sr.apply(R3.shadowMap, a); } finally { castG.visible = false; } };
+    world(); traffic(); initPuffs(); warmUp();
     const h = new G(), e = 14; [[0, e, 2 * e, 0.35], [0, -e, 2 * e, 0.35], [e, 0, 0.35, 2 * e], [-e, 0, 0.35, 2 * e]].forEach((q) => h.box(q[0], 0, q[1], q[2], 0.3, q[3], '#f7c600')); hover = new T.Mesh(h.geo(), new T.MeshBasicMaterial({ color: '#f7c600' })); hover.visible = false; scene.add(hover); S.sel = new T.Mesh(h.geo(), new T.MeshBasicMaterial({ color: '#ffffff' })); S.sel.visible = false; scene.add(S.sel);
     initPost(); try { PP.on = localStorage.getItem('fundament-efekty') !== '0'; } catch (e) { /* brak */ }
     input(); resize(); addEventListener('resize', resize); new ResizeObserver(resize).observe(canvas.parentElement);
@@ -659,23 +779,33 @@
     pass(PP.comp, PP.ldr);
     PP.fxaa.uniforms.t.value = PP.dbg === 'ao' ? PP.ao1.texture : PP.ldr.texture; PP.fxaa.uniforms.px.value.set(1 / PP.w, 1 / PP.h); pass(PP.fxaa, null);
   }
-  function resize() { const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight; if (!w || !h) return; R3.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75) * S.q); R3.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  function resize() { const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight; if (!w || !h) return; S.vw = w; S.vh = h; /* zapamiętane, bo pytanie przeglądarki o rozmiar przy każdej etykiecie wymuszało przeliczanie całego układu strony */ R3.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75) * S.q); R3.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  // wyłączenie efektów zmienia shadery wszystkich materiałów, więc najpierw kompilujemy je w tle, a dopiero potem przełączamy
+  function plain() {
+    const seen = new Set(), L = []; scene.traverse((o) => { if (!o.material || !o.geometry) return; const k = o.material.uuid + !!o.isInstancedMesh; if (!seen.has(k)) { seen.add(k); L.push(o); } }); PP.wait = L; PP.late = 0;
+  }
+  // po jednym materiale na klatkę
+  function plainStep() {
+    const o = PP.wait.pop(); if (o) { R3.setRenderTarget(null); try { R3.compile(o, cam, scene); } catch (e) { /* skompiluje się przy rysowaniu */ } return; }
+    if (PP.late++ < 180 && !R3.info.programs.every((p) => p.isReady())) return; // karta jeszcze kompiluje w tle
+    PP.wait = null; PP.on = false; frame.n = frame.t = 0;
+  }
   const frame = { n: 0, t: 0 };
   let insNow = 0, insB = 0;
   function render(s, dt, speed) {
     state = s; S.speed = speed; sync(s, dt); tickTraffic(Math.min(0.05, dt)); tickPuffs(dt); moveCam(dt); light(dt); Life.tick(s, dt);
-    insNow += ((S.walk ? 0 : S.inset) - insNow) * Math.min(1, dt * 7); insB += ((S.walk ? 0 : S.insetB) - insB) * Math.min(1, dt * 7); const w = canvas.clientWidth, h = canvas.clientHeight; if (Math.abs(insNow) > 1 || Math.abs(insB) > 1) cam.setViewOffset(w, h, insNow / 2, insB / 2, w, h); else if (cam.view && cam.view.enabled) cam.clearViewOffset();
-    cam.updateMatrixWorld();
+    insNow += ((S.walk ? 0 : S.inset) - insNow) * Math.min(1, dt * 7); insB += ((S.walk ? 0 : S.insetB) - insB) * Math.min(1, dt * 7); const w = S.vw || 1, h = S.vh || 1; if (Math.abs(insNow) > 1 || Math.abs(insB) > 1) cam.setViewOffset(w, h, insNow / 2, insB / 2, w, h); else if (cam.view && cam.view.enabled) cam.clearViewOffset();
+    cam.updateMatrixWorld(); drawCopies();
     if (S.hv && !S.walk && !S.title) { const i = pick(S.hv[0], S.hv[1]); canvas.style.cursor = i === null ? 'grab' : 'pointer'; hover.visible = typeof i === 'number'; if (hover.visible) { hover.position.set(PLOT[i].x, 0.05, PLOT[i].z); hover.scale.setScalar((PLOT[i].r || 14) / 14); } } else { hover.visible = false; canvas.style.cursor = S.walk ? 'move' : 'grab'; }
     S.sel.visible = typeof S.selected === 'number' && !S.walk; if (S.sel.visible) { S.sel.position.set(PLOT[S.selected].x, 0.08, PLOT[S.selected].z); S.sel.scale.setScalar((PLOT[S.selected].r || 14) / 14); }
     // cienie co drugą klatkę: różnicy nie widać, a karta graficzna oddycha
     sun.shadow.autoUpdate = false; S.odd = !S.odd; if (S.odd || S.walk) sun.shadow.needsUpdate = true;
     U.time.value += dt; if (S.deco) S.deco.userData.tick(U.time.value);
     sky.position.set(cam.position.x, 0, cam.position.z); // kopuła nieba zawsze wokół kamery, inaczej daleko od centrum robi się czarna dziura
-    draw();
+    if (PP.wait) plainStep(); draw(); if (warm && --warm.userData.n < 0) { scene.remove(warm); warm.children[0].geometry.dispose(); S.keep = warm; warm = null; }
     if (S.snap) { const cb = S.snap; S.snap = null; cb(canvas.toDataURL('image/png')); }
     // automatyczne obniżenie jakości na słabszym sprzęcie
-    if (dt < 0.25 && !document.hidden) { frame.n++; frame.t += dt; if (frame.n >= 90) { const f = frame.n / frame.t; S.fps = f; if (f < 26 && PP.on && PP.ok && !PP.auto) { PP.auto = true; PP.on = false; } else if (f < 26 && S.q > 0.6) { S.q = Math.max(0.6, S.q - 0.2); if (S.q < 0.7) sun.shadow.mapSize.set(1024, 1024), sun.shadow.map && (sun.shadow.map.dispose(), sun.shadow.map = null); resize(); } else if (f > 56 && S.q < 1 && (S.ups = (S.ups || 0) + 1) <= 3) { S.q = Math.min(1, S.q + 0.2); resize(); } frame.n = 0; frame.t = 0; } }
+    if (dt < 0.25 && !document.hidden) { frame.n++; frame.t += dt; if (frame.n >= 90) { const f = frame.n / frame.t; S.fps = f; if (f < 26 && PP.on && PP.ok && !PP.auto) { PP.auto = true; plain(); } else if (f < 26 && S.q > 0.6) { S.q = Math.max(0.6, S.q - 0.2); if (S.q < 0.7) sun.shadow.mapSize.set(1024, 1024), sun.shadow.map && (sun.shadow.map.dispose(), sun.shadow.map = null); resize(); } else if (f > 56 && S.q < 1 && (S.ups = (S.ups || 0) + 1) <= 3) { S.q = Math.min(1, S.q + 0.2); resize(); } frame.n = 0; frame.t = 0; } }
   }
   // środek dzielnicy, dla kamery i etykiet
   const distCenter = (d) => { const b = DIST[d].blocks, c = b.map(([q, r]) => bc(q, r)); return { x: c.reduce((a, v) => a + v[0], 0) / c.length, z: c.reduce((a, v) => a + v[1], 0) / c.length, w: Math.max(...c.map((v) => v[0])) - Math.min(...c.map((v) => v[0])) + Math.max(...c.map((v) => v[1])) - Math.min(...c.map((v) => v[1])) }; };

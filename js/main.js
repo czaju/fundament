@@ -124,6 +124,7 @@
     },
     // reklama nagradzana (tylko aplikacja): premia od sponsora dopiero po obejrzeniu do końca
     sponsor() {
+      if (window.Ads && !Ads.rewardReady && Ads.retry && Ads.retry()) return;
       if (!window.Ads || !Ads.rewardReady) { say(_('Reklama nie jest teraz dostępna. Spróbuj za chwilę.')); return; }
       if (Sim.sponsorIn(s)) return;
       Ads.reward().then((ok) => { if (!playing) return; if (ok) { if (say(Sim.sponsor(s))) Sfx.cash(); } else UI.toast(_('Reklama przerwana, sponsor nic nie dał.'), 'warn'); events(); UI.refresh(); UI.top(); });

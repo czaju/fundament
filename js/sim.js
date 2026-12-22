@@ -63,14 +63,16 @@
     for (const st in m) for (const k in m[st]) c += m[st][k] * (prices ? prices[k] : MAT[k].p);
     return c;
   }
+  // kosztorys zależy tylko od typu budynku, a panele pytają o niego setki razy na sekundę, więc liczymy go raz
+  const EST = {};
   function estimate(type) {
-    const T = TYPE[type];
+    if (EST[type]) return EST[type]; const T = TYPE[type];
     const w = T.work.reduce((a, b) => a + b, 0);
     const crew = T.cap * 0.62;
     let rent = 0;
     ORDER.forEach((k, i) => { const m = needMach(type, k); if (m) rent += MACH[m].rent * T.work[i] / crew; });
     const mat = matCost(type) * 1.05, lab = w * 430 * 1.45;
-    return { mat, lab, rent, total: mat + lab + rent, work: w, days: w / (T.cap * 0.42) + 5 };
+    return EST[type] = Object.freeze({ mat, lab, rent, total: mat + lab + rent, work: w, days: w / (T.cap * 0.42) + 5 });
   }
   const basePrice = (type) => {
     const T = TYPE[type];
@@ -258,10 +260,13 @@
     trans: { shop: [0.04, 2] },
   };
   const dist = (a, b) => { const A = LAYOUT[a], B = LAYOUT[b]; return A && B ? Math.hypot(A.x - B.x, A.z - B.z) : 1e9; };
+  // sąsiedzi w zasięgu 170 m, rosnąco po numerze działki; układ działek jest stały, więc wystarczy policzyć to raz
+  const NEAR = [];
+  const nearOf = (i) => NEAR[i] || (NEAR[i] = LAYOUT.map((q, j) => [j, dist(i, j)]).filter((q) => q[0] !== i && q[1] <= 170));
   function hood(s, pl, type) {
     const me = CAT[type], T = me && SYN[me]; if (!T || pl.id === undefined) return { f: 1, list: [] };
     const cnt = {};
-    s.plots.forEach((q) => { if (q.id === pl.id || q.st !== 'built' || !q.type) return; const c = CAT[q.type]; if (!c || !T[c]) return; if (dist(pl.id, q.id) <= (q.mega || pl.mega ? 170 : 80)) cnt[c] = (cnt[c] || 0) + 1; });
+    for (const [j, d] of nearOf(pl.id)) { const q = s.plots[j]; if (!q || q.st !== 'built' || !q.type) continue; const c = CAT[q.type]; if (!c || !T[c]) continue; if (d <= (q.mega || pl.mega ? 170 : 80)) cnt[c] = (cnt[c] || 0) + 1; }
     let f = 1; const list = [];
     for (const c in cnt) { const [per, max] = T[c], v = per * Math.min(cnt[c], max); f += v; list.push({ c, n: CATN[c], k: cnt[c], v }); }
     list.sort((a, b) => b.v - a.v);
@@ -391,7 +396,7 @@
     if (pl.id === undefined || !s.plots[pl.id]) return pl.loc;
     const b = Math.floor(pl.id / 4) * 4; let nb = 0, all = 0, built = 0;
     for (let i = b; i < b + 4; i++) { const q = s.plots[i]; if (q && q.id !== pl.id) nb += q.st === 'built' ? 1 : q.st === 'site' || q.st === 'rival' ? 0.5 : 0; }
-    s.plots.forEach((q) => { if (q.d === pl.d) { all++; if (q.st === 'built') built++; } });
+    for (const q of s.plots) if (q.d === pl.d) { all++; if (q.st === 'built') built++; }
     return pl.loc * (1 + 0.05 * nb + 0.16 * built / Math.max(1, all));
   }
   const zoned = (s, pl) => !!(s.dist && s.dist[pl.d || 0] && s.dist[pl.d || 0].paid);

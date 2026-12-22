@@ -454,6 +454,8 @@ Lang.add({
   'Sponsor': ['Sponsor', 'Sponsor'],
   'Obejrzyj krótką reklamę, a sponsor dorzuci pieniądze na firmę. Raz na 5 dni gry.': ['Watch a short ad and a sponsor will chip in some cash. Once every 5 game days.', 'Schau eine kurze Werbung, und ein Sponsor schießt Geld zu. Einmal alle 5 Spieltage.'],
   'Obejrzyj reklamę': ['Watch ad', 'Werbung ansehen'],
+  'Google nie ma teraz dla Ciebie reklamy. Gra sama próbuje dalej, możesz spokojnie budować.': ['Google has no ad for you right now. The game keeps trying, so carry on building.', 'Google hat gerade keine Werbung für dich. Das Spiel versucht es weiter, bau ruhig weiter.'],
+  'Spróbuj ponownie': ['Try again', 'Noch mal versuchen'],
   'Reklama się wczytuje…': ['Ad loading…', 'Werbung lädt …'],
   'Sponsor czeka z {0}. Obejrzyj reklamę w Finansach.': ['A sponsor is offering {0}. Watch an ad in Finance.', 'Ein Sponsor bietet {0}. Schau dir in Finanzen eine Werbung an.'],
   'Prywatność reklam': ['Ad privacy', 'Werbe-Datenschutz'],

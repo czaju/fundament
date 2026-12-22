@@ -11,7 +11,7 @@
   const pools = {}, MAX = 620;
   class Pool {
     constructor(name, part, cap, shadow, kind) {
-      const ge = M.partGeo(name, part, kind || 's'); this.m = new T.InstancedMesh(ge, kind === 'l' ? M.lightMat : solid, cap); this.cap = cap; this.n = 0;
+      const ge = M.partGeo(name, part, kind || 's'); this.m = new T.InstancedMesh(ge, kind === 'l' ? M.lightI : M.solidP, cap); this.cap = cap; this.n = 0;
       this.m.instanceMatrix.setUsage(T.DynamicDrawUsage); this.m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); this.m.instanceColor.setUsage(T.DynamicDrawUsage);
       this.m.frustumCulled = false; this.m.castShadow = !!shadow; this.m.receiveShadow = true; this.m.count = 0; this.m.visible = false; this.a = this.m.instanceMatrix.array; this.c = this.m.instanceColor.array; X.scene.add(this.m);
     }
@@ -22,7 +22,7 @@
       e[i + 12] = x + k * (px * c + pz * s); e[i + 13] = y + k * py; e[i + 14] = z + k * (pz * c - px * s); e[i + 15] = 1;
       if (col) { this.c[j] = col.r; this.c[j + 1] = col.g; this.c[j + 2] = col.b; } else this.c[j] = this.c[j + 1] = this.c[j + 2] = 1; this.n++;
     }
-    end() { const v = this.n > 0; this.m.visible = v; this.m.count = this.n; if (v) { this.m.instanceMatrix.needsUpdate = true; this.m.instanceColor.needsUpdate = true; } this.n = 0; }
+    end() { const v = this.n > 0; this.m.visible = v; this.m.count = this.n; if (v) [[this.m.instanceMatrix, 16], [this.m.instanceColor, 3]].forEach(([q, k]) => { q.clearUpdateRanges(); q.addUpdateRange(0, this.n * k); q.needsUpdate = true; }); this.n = 0; }
   }
   const CO = {}, col = (h) => CO[h] || (CO[h] = new T.Color(h));
   const SHIRT = ['#7d5aa6', '#2f6b4c', '#c8476a', '#3a5f8c', '#d8c48f', '#e8e6df', '#b5342b', '#e0a13a', '#4d7a8a', '#2b2e36', '#6f9a5a', '#d97b4a'], LEGS = ['#2f3d55', '#3a3d40', '#5b4a3a', '#6d7780', '#22262c', '#8a7a60'], KID = ['#f7c600', '#d4213d', '#2f9ae0', '#5ac46a', '#e8721f', '#e88ac0'];
@@ -46,8 +46,10 @@
   // siatka co pół metra; przeszkoda to wszystko między kolanem a głową, więc pod daszkiem można stać
   const NW = 56, NH = 60, cell = (x, z) => { const a = Math.floor((x + 14) * 2), b = Math.floor((z + 14) * 2); return a < 0 || b < 0 || a >= NW || b >= NH ? -1 : b * NW + a; }, cx0 = (i) => (i % NW) / 2 - 13.75, cz0 = (i) => Math.floor(i / NW) / 2 - 13.75;
   const DOORX = { kosciol: -9.2, restauracja: 1.7, basen: 3.4, willa: 1.2, przedszkole: 1, market: 2.5, kamienica: 0, szeregowiec: 1.7, dom: 0 };
-  function nav(b, type) {
-    const bl = new Uint8Array(NW * NH), gy = new Float32Array(NW * NH), a = new T.Vector3(), e = new T.Vector3(), c = new T.Vector3(), A = window.ASSETS['b_' + type] || { W: 12, D: 12, cx: 0 };
+  // przeszkody wynikają z samego modelu, a budynki jednego typu mają wspólny model, więc liczymy je raz na typ
+  const solidAt = new WeakMap();
+  function blocks(b) {
+    if (solidAt.has(b)) return solidAt.get(b); const bl = new Uint8Array(NW * NH), gy = new Float32Array(NW * NH);
     b.children.forEach((m) => {
       const g = m.geometry, p = g && g.attributes.position; if (!p || !g.attributes.aP) return; const wat = m.material === M.glass; const ix = g.index, n = ix ? ix.count : p.count, vi = (q) => (ix ? ix.array[q] : q), P = p.array;
       for (let i = 0; i < n; i += 3) {
@@ -56,6 +58,10 @@
         for (let q = 0; q <= nu; q++) for (let w = 0; w <= nv; w++) { const s = q / nu, t = w / nv; if (s + t > 1.0001) break; const y = y0 + uy * s + vy * t; if (y > 1.8) continue; const k = cell(P[i0] + ux * s + vx * t, P[i0 + 2] + uz * s + vz * t); if (k < 0) continue; if (y > 0.42 || (wat && y > 0.03)) bl[k] = 1; else if (y > gy[k]) gy[k] = y; }
       }
     });
+    const r = { bl, gy }; solidAt.set(b, r); return r;
+  }
+  function nav(b, type) {
+    const { bl, gy } = blocks(b), A = window.ASSETS['b_' + type] || { W: 12, D: 12, cx: 0 };
     // rozlewanie się od chodnika: dokąd w ogóle da się dojść
     const from = new Int32Array(NW * NH).fill(-1), q = []; for (let x = 4; x < NW - 4; x++) { const k = 58 * NW + x; from[k] = k; q.push(k); }
     for (let h = 0; h < q.length; h++) { const k = q[h], x = k % NW, z = (k / NW) | 0; for (const [i, j] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) { const X1 = x + i, Z1 = z + j; if (X1 < 1 || X1 > NW - 2 || Z1 < 1 || Z1 >= NH) continue; const r = Z1 * NW + X1; if (from[r] >= 0 || (bl[r] && Z1 < 56)) continue; from[r] = k; q.push(r); } }
@@ -214,8 +220,15 @@
 
   // ---------- wielkie obiekty ----------
   const crowdU = { j: { value: 0 } }; let crowdMat = null;
+  const trainMat = (o, planes) => { const m = o.clone(); m.onBeforeCompile = o.onBeforeCompile; m.customProgramCacheKey = () => 'pociag'; m.clippingPlanes = planes; m.clipShadows = true; return m; };
+  // siatki, które każą karcie skompilować rzadkie shadery (kibice, pociąg) już na starcie, a nie w środku gry
+  function warm(ge) {
+    const pl = [new T.Plane(new T.Vector3(1, 0, 0), 1e4), new T.Plane(new T.Vector3(-1, 0, 0), 1e4)], q = new T.InstancedMesh(ge, fansMat(), 1); q.setColorAt(0, col('#ffffff')); q.setMatrixAt(0, new T.Matrix4());
+    return [q].concat([solid, M.glass, M.lightMat].map((m) => new T.Mesh(ge, trainMat(m, pl))));
+  }
+  function fansMat() { if (!crowdMat) { crowdMat = solid.clone(); crowdMat.onBeforeCompile = (sh) => { solid.onBeforeCompile(sh); sh.uniforms.uTime = U.time; sh.uniforms.uJ = crowdU.j; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uJ;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat fp = fract(sin(dot(instanceMatrix[3].xz, vec2(12.98, 78.2))) * 43758.5) * 6.28; transformed.y += abs(sin(uTime * (5. + fp * .3) + fp)) * (.05 + uJ * .5);\n#endif'); }; crowdMat.customProgramCacheKey = () => 'kibic'; } return crowdMat; }
   function fans() {
-    if (!crowdMat) { crowdMat = solid.clone(); crowdMat.onBeforeCompile = (sh) => { solid.onBeforeCompile(sh); sh.uniforms.uTime = U.time; sh.uniforms.uJ = crowdU.j; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uJ;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat fp = fract(sin(dot(instanceMatrix[3].xz, vec2(12.98, 78.2))) * 43758.5) * 6.28; transformed.y += abs(sin(uTime * (5. + fp * .3) + fp)) * (.05 + uJ * .5);\n#endif'); }; crowdMat.customProgramCacheKey = () => 'kibic'; }
+    fansMat();
     const n = 1500, q = new T.InstancedMesh(M.partGeo('kibic', 'body', 's'), crowdMat, n), m4 = new T.Matrix4(), qt = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1, 1, 1), H = ['#2c6fb0', '#2c6fb0', '#f7c600', '#f2f2ee'], A = ['#d4213d', '#d4213d', '#f2f2ee'], O = ['#7d5aa6', '#2b2e36', '#6f9a5a', '#d97b4a']; const se = (v) => Math.sign(v) * Math.sqrt(Math.abs(v));
     for (let i = 0; i < n; i++) { const k = ri(13), t = R() * 6.283, a = 40.6 + 1.05 * k, b = 29.6 + 1.05 * k, x = a * se(Math.cos(t)), z = b * se(Math.sin(t)); q.setMatrixAt(i, m4.compose(new T.Vector3(x, 0.6 + 0.95 * (k + 1), z), qt.setFromAxisAngle(up, Math.atan2(z, -x)), one)); q.setColorAt(i, col(R() < 0.18 ? pick(O) : pick(x > 36 ? A : H))); }
     q.frustumCulled = false; q.count = 0; return q;
@@ -260,7 +273,7 @@
   function dworzec(sc) {
     const tr = sc.v.b.userData.parts.train, x0 = tr.position.x, C = 84; let t = 20; sc.in = true; // przyjazd, postój, odjazd do tunelu
     const L = 112, planes = [new T.Plane(new T.Vector3(1, 0, 0), 0), new T.Plane(new T.Vector3(-1, 0, 0), 0)], a = sc.w3(-51.2, 0), b = sc.w3(51.2, 0); planes[0].constant = -Math.min(a[0], b[0]); planes[1].constant = Math.max(a[0], b[0]);
-    tr.traverse((m) => { if (m.isMesh) { const o = m.material; m.material = o.clone(); m.material.onBeforeCompile = o.onBeforeCompile; m.material.customProgramCacheKey = () => 'pociag'; m.material.clippingPlanes = planes; m.material.clipShadows = true; } });
+    tr.traverse((m) => { if (m.isMesh) m.material = trainMat(m.material, planes); });
     sc.kit.push(['tunel', 50, 0, -26, 0], ['tunel', -50, 0, -26, Math.PI]); [-22, -15.5, 15.5, 22].forEach((x, i) => sc.kit.push(['taksowka', x, 0.05, 40, i % 2 ? 0 : Math.PI, 1, ['#f0b310']]));
     sc.act.push((dt) => { t = (t + dt) % C; const s = T.MathUtils.smoothstep; let d = 0; if (t < 9) { const q = 1 - t / 9; d = -(L + 20) * q * q; } else if (t > 40 && t < 54) { const q = (t - 40) / 14; d = (L + 20) * q * q; } else if (t >= 54) d = L + 60; tr.position.x = x0 + d; tr.visible = t < 54; sc.in = t > 9 && t < 40; });
     const P = [[14, 46], [4, 34], [0, 21.4]], O = { it: ['walizka', 'walizka', 'plecak', 'torba'], end: [36, 53], gap: 5 }; sc.guests(16, () => 0.25 + E.all * 0.4, O, P); sc.guests(20, () => (sc.in ? 1 : 0), Object.assign({}, O, { burst: () => (t > 12 && t < 40 ? true : null) }), [[-14, 46], [-4, 34], [0, 21.4]]);
@@ -284,6 +297,7 @@
     }
     const cp = X.cam.position; peds.forEach((p) => {
       p.u = (p.u + p.d * dt * p.v + 232) % 232; if (p.q > E.all + 0.1) return; const dx = p.x - cp.x, dz = p.z - cp.z; if (dx * dx + dz * dz > 330 * 330) return;
+      if (!inView(p.x, p.z, 48)) return;
       const at = (u) => { u = (u + 232) % 232; const s1 = Math.floor(u / 58), k = u % 58 - 29; return [[k, -29, 0], [29, k, -Math.PI / 2], [-k, 29, Math.PI], [-29, -k, Math.PI / 2]][s1]; }, q = at(p.u), t = p.d < 0 ? Math.PI : 0; p.m.ph += dt * 6 * p.v; p.m.it = E.wet ? 'parasolka' : null; p.m.ic = p.um; man(p.m, p.x + q[0], 0.14, p.z + q[1], q[2] + t, 1);
       if (p.dog) { const g = at(p.u + p.d * 1.1); p.dog.ph += dt * 8; dog(p.dog, p.x + g[0] * 0.988, 0.14, p.z + g[1] * 0.988, g[2] + t, 1); } if (p.kid && !E.wet) { const g = at(p.u - p.d * 0.15); p.kid.ph += dt * 9 * p.v; man(p.kid, p.x + g[0] * 0.982, 0.14, p.z + g[1] * 0.982, g[2] + t, 1); }
     });
@@ -305,13 +319,16 @@
     P('tulow', 'postac', 'tulow', MAX, 1); P('noga', 'postac', 'noga', MAX * 2, 1); P('reka', 'postac', 'reka', MAX * 2); for (let i = 0; i < 5; i++) P('glowa' + i, 'postac', 'glowa' + i, 260, 1); P('helm', 'postac', 'helm', 20); P('czapka', 'postac', 'czapka', 120);
     [['torba', 160], ['walizka', 80], ['teczka', 100], ['parasolka', 260], ['balon', 60], ['szalik', 60], ['plecak', 80], ['aparat', 60]].forEach(([k, n]) => P('r_' + k, 'postac', 'r_' + k, n, k === 'parasolka')); P('pies', 'pies', 'body', 60, 1); P('ogon', 'pies', 'ogon', 60); P('pilka', 'pilka', 'body', 30); return true;
   }
+  // co jest w kadrze (z zapasem): ludzi poza kadrem nie rysujemy, a ich ruch liczymy rzadziej, za to większym krokiem
+  const fr = new T.Frustum(), fm = new T.Matrix4(), ball = new T.Sphere(); let tickN = 0;
+  const inView = (x, z, r) => { ball.center.set(x, 2, z); ball.radius = r; return fr.intersectsSphere(ball); };
   function tick(s, dt) {
-    if (!on || !s) return; dt = Math.min(dt, 0.1); clock += dt; mood(s); const cp = X.cam.position, C = X.S.walk ? X.wk : X.ctl; let made = 0;
+    if (!on || !s) return; dt = Math.min(dt, 0.1); clock += dt; tickN++; fr.setFromProjectionMatrix(fm.multiplyMatrices(X.cam.projectionMatrix, X.cam.matrixWorldInverse)); mood(s); const cp = X.cam.position, C = X.S.walk ? X.wk : X.ctl; let made = 0;
     s.plots.forEach((pl, i) => {
       const v = X.views[i]; let sc = live.get(i); if (sc && (sc.v !== v || pl.st !== 'built')) { sc.kill(); live.delete(i); sc = null; } if (pl.st !== 'built' || !v || !v.b) return;
       const q = X.PLOT[i], d = Math.hypot(q.x - C.x, q.z - C.z), dc = Math.hypot(q.x - cp.x, cp.y, q.z - cp.z), far = q.mega ? 480 : 300;
       if (!sc) { if (made || d > (q.mega ? 330 : 190) || dc > far) return; made = 1; sc = new Scene(i, pl, v); live.set(i, sc); }
-      const vis = dc < far; sc.o.visible = dc < far + 120; if (!vis) return; for (const f of sc.act) f(dt);
+      const vis = dc < far; sc.o.visible = dc < far + 120; if (!vis) return; sc.lag = (sc.lag || 0) + dt; if (!inView(q.x, q.z, q.mega ? 95 : 32) && (tickN + i) % 8) return; const w = Math.min(sc.lag, 0.4); sc.lag = 0; for (const f of sc.act) f(w);
     });
     walkers(s, dt); vehicles(s, dt); for (const k in pools) pools[k].end();
   }
@@ -320,5 +337,5 @@
   const text = (i) => { const sc = live.get(i); return sc && sc.say ? sc.say() : ''; };
   // wydarzenie w grze uruchamia mecz albo koncert od razu
   function party(type) { live.forEach((sc) => { if (sc.type === type && sc.party) sc.party(); }); }
-  window.Life = { init, tick, reset, text, party, live, pools, E, get on() { return on; }, get peds() { return peds; } };
+  window.Life = { init, warm, tick, reset, text, party, live, pools, E, get on() { return on; }, get peds() { return peds; } };
 })();

@@ -94,17 +94,20 @@
 
   // napisy na tablicach
   const texCache = {};
+  function signCanvas(text, w, h, bg, fg) {
+    const c = document.createElement('canvas'), r = 96; c.width = Math.min(1024, w * r); c.height = c.width * h / w;
+    const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const ls = text.split('\n'); let fs = c.height / ls.length * 0.72;
+    const set = () => { x.font = '700 ' + fs + 'px "Barlow Condensed","Arial Narrow",Arial,sans-serif'; };
+    set(); const mw = Math.max(...ls.map((l) => x.measureText(l).width)); if (mw > c.width * 0.92) { fs *= c.width * 0.92 / mw; set(); }
+    ls.forEach((l, i) => x.fillText(l, c.width / 2, c.height * (i + 0.54) / ls.length));
+    return c;
+  }
   function sign(text, w, h, bg, fg) {
     const key = [text, w, h, bg, fg].join('|');
     if (!texCache[key]) {
-      const c = document.createElement('canvas'), r = 96; c.width = Math.min(1024, w * r); c.height = c.width * h / w;
-      const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
-      x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
-      const ls = text.split('\n'); let fs = c.height / ls.length * 0.72;
-      const set = () => { x.font = '700 ' + fs + 'px "Barlow Condensed","Arial Narrow",Arial,sans-serif'; };
-      set(); const mw = Math.max(...ls.map((l) => x.measureText(l).width)); if (mw > c.width * 0.92) { fs *= c.width * 0.92 / mw; set(); }
-      ls.forEach((l, i) => x.fillText(l, c.width / 2, c.height * (i + 0.54) / ls.length));
-      const t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; t.anisotropy = 4;
+      const t = new T3.CanvasTexture(signCanvas(text, w, h, bg, fg)); t.colorSpace = T3.SRGBColorSpace; t.anisotropy = 4;
       texCache[key] = new T3.MeshLambertMaterial({ map: t, side: T3.DoubleSide });
     }
     return new T3.Mesh(new T3.PlaneGeometry(w, h), texCache[key]);
@@ -686,7 +689,7 @@
     g.computeBoundingSphere(); g.userData.C4 = C;
     return (gcache[key] = g);
   }
-  const lightMat = new T3.MeshBasicMaterial({ vertexColors: true });
+  const lightMat = new T3.MeshBasicMaterial({ vertexColors: true }), lightI = lightMat.clone();
   // cały model jako drzewo grup; zwraca korzeń z userData.parts
   function asset(n, o) {
     o = o || {};
@@ -712,20 +715,6 @@
       g.p.push(_v3.x, _v3.y, _v3.z); g.n.push(_n3.x, _n3.y, _n3.z); g.c.push(C[i], C[i + 1], C[i + 2]); g.l.push(k === 's' ? A[I[t]] : lit || 0);
     }
   }
-  // część z kolorami nadanymi przy wstawianiu; w szkle każde okno losuje, czy nocą świeci
-  function putT(g, n, pn, k, m, tA, tB, lit, mul) {
-    const ge = partGeo(n, pn, k); if (!ge) return;
-    const P = ge.attributes.position.array, N = ge.attributes.normal.array, C = ge.attributes.color.array, M4 = ge.userData.C4, A = ge.attributes.aP.array, I = ge.index.array, e = m.elements; _m3.getNormalMatrix(m); const f = _m3.elements;
-    let lv = 0;
-    for (let t = 0; t < I.length; t++) {
-      if (lit && t % 36 === 0) lv = lit();
-      const v = I[t], i = v * 3, x = P[i], y = P[i + 1], z = P[i + 2], a = N[i], b = N[i + 1], c = N[i + 2], q = M4[v * 4 + 3], tn = mul || (q >= 200 ? tA : q >= 100 ? tB : null);
-      g.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
-      const nx = f[0] * a + f[3] * b + f[6] * c, ny = f[1] * a + f[4] * b + f[7] * c, nz = f[2] * a + f[5] * b + f[8] * c, L = Math.hypot(nx, ny, nz) || 1; g.n.push(nx / L, ny / L, nz / L);
-      if (tn) g.c.push(C[i] * tn.r, C[i + 1] * tn.g, C[i + 2] * tn.b); else g.c.push(C[i], C[i + 1], C[i + 2]);
-      g.l.push(k === 's' ? A[v] : lv);
-    }
-  }
   // budynek z Blendera rozłożony na kroki budowy
   const CROWN = ['#5d8c3a', '#6c9a41', '#55843a', '#76a047'].map((c) => new T3.Color(c));
   const UP = new T3.Vector3(0, 1, 0), WHT = new T3.Color('#ffffff');
@@ -744,10 +733,21 @@
     A.props.forEach(([st, at, n, x, y, z, ry, sc, cl]) => parts(n, x, y, z, ry, sc, cl.map((q) => (q === 'A' ? a : q === 'B' ? c : q)), CROWN[Math.floor(R() * 4)]).forEach((e) => ents.push(Object.assign(e, { st, at, prop: 1 }))));
     return { ents, signs, meta: A };
   }
-  const winLit = (seed) => { const R = rng(seed + 77); return () => (R() < 0.52 ? 0.4 + R() * 0.6 : 0); }, lampLit = () => 1.5;
+  const winLit = (seed) => { const R = rng(seed + 77); return () => (R() < 0.52 ? 0.4 + R() * 0.6 : 0); };
+  // bryła jako lista części z Blendera: dopiero mesh() skleja je w siatkę z indeksami. Zastępuje G w krokach budowy,
+  // bo rozpisane trójkąt po trójkącie kroki jednego wieżowca zajmowały dziesiątki MB i zacinały grę przy każdym etapie
+  class Bits {
+    constructor(kinds, lit) { this.e = []; this.k = kinds; this.lit = lit; }
+    get empty() { return !this.e.length; }
+    push(e) { if (this.k.some((k) => { const pt = partOf(e.n, e.pn); return pt && pt[k]; })) this.e.push(e); }
+    add(o) { for (const e of o.e) this.e.push(e); return this; }
+    mesh(mat, shadow) { const m = new T3.Mesh(fuseGeo(this.e, this.k, this.lit), mat || solid); m.castShadow = shadow !== false; m.receiveShadow = true; return m; }
+  }
+  // kilka brył tego samego rodzaju w jednej siatce
+  const joined = (L, mat, shadow) => { L = L.filter((x) => !x.empty); if (!L.length) return null; const a = L[0] instanceof Bits ? new Bits(L[0].k, L[0].lit) : new G(); L.forEach((x) => a.add(x)); return a.mesh(mat, shadow); };
   function fromBlender(b, key, seed) {
     const d = describe(key, seed), S = {}, lit = winLit(seed);
-    d.ents.forEach((e) => { const k = e.prop ? e.st + e.at : 0, s = k && S[k] ? S[k] : b.step(e.st, e.at, e.raw ? { raw: 1 } : null); if (k) S[k] = s; putT(s.s, e.n, e.pn, 's', e.m, e.tA, e.tB, null, e.mul); putT(s.g, e.n, e.pn, 'g', e.m, e.tA, e.tB, e.win ? lit : null); putT(s.g, e.n, e.pn, 'l', e.m, e.tA, e.tB, lampLit); });
+    d.ents.forEach((e) => { const k = e.prop ? e.st + e.at : 0, s = k && S[k] ? S[k] : b.step(e.st, e.at, Object.assign({ s: new Bits(['s']), g: new Bits(['g', 'l'], lit) }, e.raw ? { raw: 1 } : null)); if (k) S[k] = s; s.s.push(e); s.g.push(e); });
     d.signs.forEach((q) => b.signs.push(q));
     return { W: d.meta.W, D: d.meta.D, H: d.meta.H, cx: d.meta.cx };
   }
@@ -764,7 +764,7 @@
         p[o] = m[0] * x + m[4] * y + m[8] * z + m[12]; p[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; p[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
         if (pure) { n[o] = nx; n[o + 1] = ny; n[o + 2] = nz; } else { const a1 = f[0] * nx + f[3] * ny + f[6] * nz, b1 = f[1] * nx + f[4] * ny + f[7] * nz, c1 = f[2] * nx + f[5] * ny + f[8] * nz, l = Math.hypot(a1, b1, c1) || 1; n[o] = a1 / l; n[o + 1] = b1 / l; n[o + 2] = c1 / l; }
         if (t) { c[o] = C[i] * t.r; c[o + 1] = C[i + 1] * t.g; c[o + 2] = C[i + 2] * t.b; } else { c[o] = C[i]; c[o + 1] = C[i + 1]; c[o + 2] = C[i + 2]; }
-        a[v0 + v] = k === 's' ? A[v] : k === 'l' ? 1.5 : 0;
+        a[v0 + v] = k === 's' ? A[v] : k === 'l' ? 1.5 : e.lit || 0;
       }
       let lv = 0; const w = k === 'g' && e.win && lit;
       for (let t = 0; t < X.length; t++) { if (w && t % 36 === 0) lv = lit(); I[i0 + t] = X[t] + v0; if (w) a[v0 + X[t]] = lv; }
@@ -772,6 +772,63 @@
     });
     const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(p, 3)); g.setAttribute('normal', new T3.BufferAttribute(n, 3)); g.setAttribute('color', new T3.BufferAttribute(c, 3)); g.setAttribute('aP', new T3.BufferAttribute(a, 1)); g.setIndex(new T3.BufferAttribute(I, 1)); return g;
   }
+  // ---------- wspólne bryły: jeden model na typ budynku, a kolory, drzewa i światła w oknach osobno dla każdej kopii ----------
+  // aT: czym barwić wierzchołek (0 niczym, 1 kolor A, 2 kolor B, 3+j korona j-tego drzewa); aP poniżej zera to numer okna
+  const CG = CROWN.map((c) => `vec3(${c.r.toFixed(5)},${c.g.toFixed(5)},${c.b.toFixed(5)})`);
+  const copyMat = (mat, key) => {
+    const m = mat.clone(), base = mat.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      base.call(m, sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT;attribute vec4 iA,iB;')
+        .replace('#include <color_vertex>', '#include <color_vertex>\nif(aT>2.5){float q=iB.w;for(int i=3;i<int(aT+.5);i++)q=floor(q*.25);q=mod(q,4.);vColor.rgb*=q<.5?' + CG[0] + ':q<1.5?' + CG[1] + ':q<2.5?' + CG[2] + ':' + CG[3] + ';}else if(aT>1.5)vColor.rgb*=iB.rgb;else if(aT>.5)vColor.rgb*=iA.rgb;')
+        .replace('vP=aP;', 'vP=aP;if(aP<-.5){float h=fract(sin(dot(vec2(aP,iA.w*97.),vec2(12.9898,78.233)))*43758.5453);vP=h<.52?.4+h*1.15:0.;}');
+    };
+    m.customProgramCacheKey = () => key; return m;
+  };
+  // osobne materiały dla siatek z kopiami: gdy ten sam materiał rysował raz zwykłą siatkę, a raz kopie, three.js co klatkę dobierało shader od nowa
+  const twin = (m) => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; return c; };
+  const solidI = twin(solid), solidP = twin(solid), glassI = twin(glass);
+  const solidC = copyMat(solid, 'kopia-s'), glassC = copyMat(glass, 'kopia-g');
+  // napisy na budynkach: wycinki wspólnych arkuszy, iU to prostokąt na arkuszu
+  const sheetMat = (tex) => { const m = new T3.MeshLambertMaterial({ map: tex, side: T3.DoubleSide }); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iU;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv=iU.xy+uv*iU.zw;'); }; m.customProgramCacheKey = () => 'arkusz'; return m; };
+  // bryła z częściami oznaczonymi do barwienia; ents: { n, pn, m, a, b, crown, win }, a i b to 1, 2 albo gotowy kolor
+  function markGeo(ents, kinds) {
+    const L = []; let nv = 0, ni = 0;
+    ents.forEach((e) => kinds.forEach((k) => { const ge = partGeo(e.n, e.pn, k); if (!ge) return; L.push([e, k, ge]); nv += ge.attributes.position.count; ni += ge.index.count; }));
+    if (!ni) return null;
+    const p = new Float32Array(nv * 3), n = new Int8Array(nv * 4), c = new Float32Array(nv * 3), a = new Float32Array(nv), w = new Float32Array(nv), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), v3 = new T3.Vector3(), nm = new T3.Matrix3(); let v0 = 0, i0 = 0, win = 0;
+    L.forEach(([e, k, ge]) => {
+      const P = ge.attributes.position, N = ge.attributes.normal, C = ge.attributes.color.array, M4 = ge.userData.C4, A = ge.attributes.aP.array, X = ge.index.array; nm.getNormalMatrix(e.m);
+      for (let v = 0; v < P.count; v++) {
+        const o = v0 + v, q = M4[v * 4 + 3], t = e.crown !== undefined ? 3 + e.crown : q >= 200 ? e.a : q >= 100 ? e.b : 0, f = t && t.isColor ? t : null;
+        v3.fromBufferAttribute(P, v).applyMatrix4(e.m); p[o * 3] = v3.x; p[o * 3 + 1] = v3.y; p[o * 3 + 2] = v3.z;
+        v3.fromBufferAttribute(N, v).applyMatrix3(nm).normalize(); n[o * 4] = Math.round(v3.x * 127); n[o * 4 + 1] = Math.round(v3.y * 127); n[o * 4 + 2] = Math.round(v3.z * 127);
+        c[o * 3] = C[v * 3] * (f ? f.r : 1); c[o * 3 + 1] = C[v * 3 + 1] * (f ? f.g : 1); c[o * 3 + 2] = C[v * 3 + 2] * (f ? f.b : 1); w[o] = f ? 0 : t || 0; a[o] = k === 's' ? A[v] : k === 'l' ? 1.5 : 0;
+      }
+      for (let t = 0; t < X.length; t++) { if (k === 'g' && e.win) { if (t % 36 === 0) win++; a[v0 + X[t]] = -win; } I[i0 + t] = X[t] + v0; }
+      v0 += P.count; i0 += X.length;
+    });
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(p, 3)); g.setAttribute('normal', new T3.BufferAttribute(n, 4, true)); g.setAttribute('color', new T3.BufferAttribute(c, 3)); g.setAttribute('aP', new T3.BufferAttribute(a, 1)); g.setAttribute('aT', new T3.BufferAttribute(w, 1)); g.setIndex(new T3.BufferAttribute(I, 1)); g.computeBoundingSphere(); return g;
+  }
+  const shared = {};
+  function typeGeo(key) {
+    if (shared[key]) return shared[key];
+    const A = AS[key], E = [], one = new T3.Vector3(1, 1, 1), sym = (q) => (q === 'A' ? 1 : q === 'B' ? 2 : new T3.Color(q)); let cr = 0;
+    A.steps.forEach(([st, at, pn, x, y, z, raw]) => { if (!raw && st !== 'fund') E.push({ n: key, pn, m: new T3.Matrix4().makeTranslation(x, y, z), a: 1, b: 2, win: 1 }); });
+    A.props.forEach(([st, at, n, x, y, z, ry, sc, cl]) => { const L = parts(n, x, y, z, ry, sc, [], WHT), has = L.some((e) => e.mul), id = has ? cr++ : 0; if (st === 'fund') return; const a = cl.length ? sym(cl[0]) : 0, b = cl.length > 1 ? sym(cl[1]) : a; L.forEach((e) => E.push({ n: e.n, pn: e.pn, m: e.m, a, b, crown: e.mul ? id : undefined })); });
+    // zaślepka do planu działki i siatki wysokości: sama bryła, nierysowana
+    const s = markGeo(E, ['s']), g = markGeo(E, ['g', 'l']), body = grp(); if (s) body.add(new T3.Mesh(s, solid)); if (g) body.add(new T3.Mesh(g, glass)); body.userData.H = A.H;
+    return (shared[key] = { s, g, body, H: A.H });
+  }
+  // dane jednej kopii: kolory, wylosowane drzewa, ziarno okien i napisy
+  function copyOf(type, seed) {
+    const key = 'b_' + type; if (!AS || !AS[key]) return null;
+    const A = AS[key], d = describe(key, seed), st = d.ents.find((e) => e.win); let cr = 0, k = 1, last = null;
+    d.ents.forEach((e) => { if (!e.mul || e.m === last) return; last = e.m; cr += CROWN.indexOf(e.mul) * k; k *= 4; });
+    return { key, g: typeGeo(key), a: st ? st.tA : WHT, b: st ? st.tB : WHT, cr, sd: rng(seed + 77)(), signs: d.signs, H: A.H };
+  }
+  // robotnik jako kopie części: [nazwa, miejsce w postaci, geometria]
+  const crewParts = () => (has('robotnik') ? AS.robotnik.parts.filter((q) => q.s).map((q) => { const I = new T3.Matrix4(); return { n: q.n, o: q.n === 'tool' ? partOf('robotnik', 'ar').o : q.o, g: markGeo([{ n: 'robotnik', pn: q.n, m: I, a: 1, b: 2 }], ['s']) }; }) : null);
   function fuse(ents, lit, noShadow) {
     const o = grp(), s = fuseGeo(ents, ['s']), g = fuseGeo(ents, ['g', 'l'], lit);
     if (s) { const m = new T3.Mesh(s, solid); m.castShadow = !noShadow; m.receiveShadow = true; o.add(m); } if (g) { const m = new T3.Mesh(g, glass); m.receiveShadow = true; o.add(m); } return o;
@@ -905,5 +962,5 @@
   const B3 = has('koparka');
   window.Models = { G, B, rng, shade, solid, glass, U, sign, building, finished, signMesh, scaffold, siteProps, pile, RAW, CON, WOOD,
     excavator: B3 ? excavatorB : excavator, mixer: B3 ? mixerB : mixer, crane: B3 ? craneB : crane, truck: B3 ? truckB : truck, carMesh: B3 ? carB : carMesh, person: B3 ? personB : person,
-    asset, partGeo, put, putM, kit, has, lightMat, bus: () => asset('autobus', { tint: ['#d4213d'] }) };
+    asset, partGeo, put, Bits, joined, copyOf, solidC, glassC, sheetMat, solidI, solidP, glassI, lightI, twin, signCanvas, crewParts, putM, kit, has, lightMat, bus: () => asset('autobus', { tint: ['#d4213d'] }) };
 })();

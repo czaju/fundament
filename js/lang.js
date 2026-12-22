@@ -37,7 +37,8 @@
 
   // nazwy w środku zdania: po niemiecku rzeczowniki zostają wielką literą
   const lc = (s) => (code === 'de' ? s : String(s).toLowerCase());
-  const num = (v, d) => Number(v).toLocaleString(LOC[code], { maximumFractionDigits: d || 0 });
+  // gotowy formater na każdą dokładność: tworzenie go od nowa przy każdej liczbie kosztowało więcej niż reszta panelu
+  const NF = {}, num = (v, d) => (NF[d || 0] || (NF[d || 0] = new Intl.NumberFormat(LOC[code], { maximumFractionDigits: d || 0 }))).format(Number(v));
   // skróty dużych kwot
   const U = code === 'en' ? { mln: 'M', mld: 'bn' } : code === 'de' ? { mln: 'Mio.', mld: 'Mrd.' } : { mln: 'mln', mld: 'mld' };
   // waluta: zł po polsku, dolar po angielsku (przed kwotą), euro po niemiecku; kwoty w grze te same

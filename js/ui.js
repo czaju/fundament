@@ -30,6 +30,7 @@
   function patch(a, o, n) {
     if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { a.replaceChild(n, o); return; }
     if (o.nodeType === 3) { if (o.data !== n.data) o.data = n.data; return; }
+    if (o.isEqualNode(n)) return; // bez zmian: przeglądarka porównuje całą gałąź dużo szybciej niż my
     // rozwinięcie <details> należy do gracza, więc go nie ruszamy
     for (const t of [...o.attributes]) if (!n.hasAttribute(t.name) && t.name !== 'open') o.removeAttribute(t.name);
     for (const t of [...n.attributes]) if (t.name !== 'open' && o.getAttribute(t.name) !== t.value) { o.setAttribute(t.name, t.value); if (t.name === 'value' && document.activeElement !== o) o.value = t.value; }
@@ -157,7 +158,7 @@
       return h + P.ownCard(i, _('Zbuduj na własny rachunek'), _('Ogromna budowa na wiele miesięcy. Potem przynosi stały dochód.'), [pl.mega]);
     },
     miasto() {
-      const n = s.distOpen, fr = Sim.freePlots(s), pop = Sim.population(s), rent = Sim.rentTotal(s), tax = Sim.landTax(s);
+      const n = s.distOpen, fr = Sim.freePlots(s), pop = Sim.population(s), rn = new Map(s.plots.filter((p) => p.own && p.st === 'built').map((p) => [p, Sim.ownRent(s, p)])), rent = [...rn.values()].reduce((a, v) => a + v, 0), up = s.level >= 3 ? Sim.improveAllCost(s) : 0, tax = Sim.landTax(s);
       const CT = Sim.cityOf(s);
       let h = `<div class="card"><h3>${CT.n}</h3><p class="mut">${CT.t}. ${CT.d}</p>${CT.val ? `<ul class="perks">${CT.plus.map((x) => `<li>${x}</li>`).join('')}${CT.minus.map((x) => `<li class="mi">${x}</li>`).join('')}</ul>` : ''}<dl><dt>${_('Mieszkańcy')}</dt><dd>${num(pop)}</dd><dt>${_('Dzielnice')}</dt><dd>${_f('{0} z {1}', n, DIST.length)}</dd><dt>${_('Wolne działki')}</dt><dd>${fr.length}</dd><dt>${_('Rynek nieruchomości')}</dt><dd class="${s.market >= 1 ? 'ok' : 'bad'}">${pct(s.market - 1)}</dd></dl></div>
       <button class="tg" data-act="free" aria-pressed="${!!UI.showFree}"><span><b>${_('Ceny działek na mapie')}</b><small>${_('Pokazuje wolne grunty także po zamknięciu tej zakładki')}</small></span></button>
@@ -180,7 +181,7 @@
         } else h += `<div class="card"><div class="row"><h3 class="gr">${D.n}</h3><span class="mut">${_f('od poziomu {0}', D.lvl)}</span></div><p class="mut">${D.d}</p></div>`;
       });
       const land = s.plots.filter((p) => p.land), own = s.plots.filter((p) => p.own && p.st === 'built');
-      h += `<div class="card"><h3>${_('Twoje nieruchomości')}</h3>${land.length + own.length ? `<dl><dt>${_('Czynsze')}</dt><dd class="ok">${zl(rent)} ${_('dziennie')}</dd>${tax ? `<dt>${_('Podatek od gruntów')}</dt><dd>${zl(tax)} ${_('dziennie')}</dd>` : ''}</dl><ul class="log" style="margin-top:8px">${own.map((p) => `<li style="display:block"><button class="lst" data-act="plot" data-v="${p.id}"><span>${TYPE[p.type].n}, ${Sim.distName(p)}</span><b>${zl(Sim.ownRent(s, p))}${_('/dzień')}</b></button></li>`).join('')}${land.map((p) => `<li style="display:block"><button class="lst" data-act="plot" data-v="${p.id}"><span>${_f('Działka {0}, {1}', p.id + 1, Sim.distName(p))}</span><b>${big(Sim.landValue(s, p))}</b></button></li>`).join('')}</ul>${s.level >= 3 && Sim.improveAllCost(s) ? `<p class="mut" style="margin-top:10px">${_f('Do ulepszenia: {0} bud. Całość kosztuje {1}.', own.filter((p) => Sim.impLeft(s, p).length).length, big(Sim.improveAllCost(s)))}</p><div class="bt">${btn('impall', 0, _('Ulepsz wszystko, na co mnie stać'), 'go')}</div>` : ''}` : `<p class="mut">${_('Kliknij wolną działkę, aby kupić grunt na zapas albo od razu postawić coś na sprzedaż lub wynajem.')}</p>`}</div>`;
+      h += `<div class="card"><h3>${_('Twoje nieruchomości')}</h3>${land.length + own.length ? `<dl><dt>${_('Czynsze')}</dt><dd class="ok">${zl(rent)} ${_('dziennie')}</dd>${tax ? `<dt>${_('Podatek od gruntów')}</dt><dd>${zl(tax)} ${_('dziennie')}</dd>` : ''}</dl><ul class="log" style="margin-top:8px">${own.map((p) => `<li style="display:block"><button class="lst" data-act="plot" data-v="${p.id}"><span>${TYPE[p.type].n}, ${Sim.distName(p)}</span><b>${zl(rn.get(p))}${_('/dzień')}</b></button></li>`).join('')}${land.map((p) => `<li style="display:block"><button class="lst" data-act="plot" data-v="${p.id}"><span>${_f('Działka {0}, {1}', p.id + 1, Sim.distName(p))}</span><b>${big(Sim.landValue(s, p))}</b></button></li>`).join('')}</ul>${up ? `<p class="mut" style="margin-top:10px">${_f('Do ulepszenia: {0} bud. Całość kosztuje {1}.', own.filter((p) => Sim.impLeft(s, p).length).length, big(up))}</p><div class="bt">${btn('impall', 0, _('Ulepsz wszystko, na co mnie stać'), 'go')}</div>` : ''}` : `<p class="mut">${_('Kliknij wolną działkę, aby kupić grunt na zapas albo od razu postawić coś na sprzedaż lub wynajem.')}</p>`}</div>`;
       if (s.rivals.length) h += `<div class="card"><h3>${_('Konkurencja buduje')}</h3><ul class="log">${s.rivals.map((r) => `<li style="display:block"><button class="lst" data-act="plot" data-v="${r.plot}"><span>${esc(r.firm)}: ${TYPE[r.type].n}</span><b>${num(prog(r) * 100)}%</b></button></li>`).join('')}</ul></div>`;
       return h;
     },
@@ -271,8 +272,8 @@
   const adsOn = () => !!(window.Ads && Ads.native && Ads.ready);
   function spon() {
     if (!adsOn()) return '';
-    const w = Sim.sponsorIn(s), r = Ads.rewardReady;
-    return `<div class="card nx"><div class="row"><h3 class="gr">${_('Sponsor')}</h3><b class="ok">+${big(Sim.sponsorAmt(s))}</b></div><p class="mut">${_('Obejrzyj krótką reklamę, a sponsor dorzuci pieniądze na firmę. Raz na 5 dni gry.')}</p><div class="bt">${btn('sponsor', 0, w ? _f('Sponsor wróci za {0}.', Lang.days(w)) : r ? _('Obejrzyj reklamę') : _('Reklama się wczytuje…'), w || !r ? 'sm' : 'go', !!w || !r)}</div></div>`;
+    const w = Sim.sponsorIn(s), r = Ads.rewardReady, no = !w && !r && Ads.rewardState === 'none';
+    return `<div class="card nx"><div class="row"><h3 class="gr">${_('Sponsor')}</h3><b class="ok">+${big(Sim.sponsorAmt(s))}</b></div><p class="mut">${_('Obejrzyj krótką reklamę, a sponsor dorzuci pieniądze na firmę. Raz na 5 dni gry.')}</p>${no ? `<p class="mut">${_('Google nie ma teraz dla Ciebie reklamy. Gra sama próbuje dalej, możesz spokojnie budować.')}${Ads.rewardCode ? ` (${Ads.rewardCode})` : ''}</p>` : ''}<div class="bt">${btn('sponsor', 0, w ? _f('Sponsor wróci za {0}.', Lang.days(w)) : r ? _('Obejrzyj reklamę') : no ? _('Spróbuj ponownie') : _('Reklama się wczytuje…'), r && !w ? 'go' : 'sm', !!w || (!r && !no))}</div></div>`;
   }
   // lista wyzwań i pojedynek z rywalem (karta celu i zakładka Firma)
   const chal = (v, full) => `<ul class="chl">${v.list.map((c) => `<li class="${c.ok ? 'ok' : c.fail ? 'no' : ''}"><span>${c.t}${full ? `<small>${_f('Nagroda {0}', big(c.r))}</small>` : ''}</span><b>${c.ok ? _('gotowe') : c.fail ? _('nieudane') : c.end ? _('trwa') :c.big ? num(c.v / c.n * 100) + '%' : c.v + '/' + c.n}</b></li>`).join('')}</ul>`;
@@ -314,7 +315,7 @@
     for (let i = 0; i < anc.length; i++) if (anc[i].isConnected && anc[i].parentNode === pb) { const d = anc[i].getBoundingClientRect().top - y0[i]; if (Math.abs(d) > 0.5) pb.scrollTop += d; break; }
   }
   function refresh() {
-    if (!s) return;
+    if (!s) return; labT = 0;
     put($('dock'), Object.keys(TABS).map((k) => { const n = k === 'zlecenia' ? s.offers.length : k === 'budowy' ? s.projects.filter((p) => p.block && p.block !== _('Wstrzymana')).length : k === 'sprzet' ? s.mach.filter((m) => m.cond < 45).length : 0; return `<button data-act="tab" data-v="${k}" aria-pressed="${UI.tab === k}" aria-label="${TABS[k]}"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${I[k]}"/></svg>${TABS[k]}<em>${n || ''}</em></button>`; }).join(''));
     const sv = Sim.scenView(s), sa = sv && !sv.sc.end, g = sa ? null : Sim.goalOf(s), tp = tips(), cv = Sim.chalView(s), bv = Sim.betView(s); $('goal').hidden = !sa && !g && !tp.length && !cv && !bv;
     put($('goal'), (sa ? `<h3>${sv.S.n}</h3><p>${sv.S.goal}.</p><div style="margin:7px 0 4px">${bar(sv.p, 'y')}</div><small style="color:var(--k2)">${num(sv.p * 100)}%, ${_f('zostało {0}', dni(sv.left))}</small>` : g ? `<h3>${g.t}</h3><p>${g.h}</p><small>${_f('Nagroda {0}', zl(g.r))}</small>` : '') + (cv ? `<div class="sec"><b>${_f('Wyzwania, {0} do końca', dni(cv.left))}</b>${chal(cv)}</div>` : '') + (bv ? `<div class="sec">${duel(bv)}</div>` : '') + (tp.length ? `<div class="tips"><b>${_('Co teraz?')}</b>${tp.map(([t, a, v]) => `<button data-act="${a}" data-v="${v}">${esc(t)}</button>`).join('')}</div>` : ''));
@@ -322,21 +323,31 @@
     if (open) { const t = UI.tab ? TABS[UI.tab] : s.plots[UI.plot].st === 'site' ? TYPE[s.projects.find((p) => p.plot === UI.plot).type].n : _f('Działka {0}', UI.plot + 1); put($('p-title'), t); body(UI.tab ? P[UI.tab]() : P.plot(UI.plot), UI.tab ? UI.tab + ':' + UI.sub : 'p' + UI.plot); }
     const sm = innerWidth <= 820; Scene3D.S.inset = open && !sm ? $('panel').offsetWidth : 0; Scene3D.S.insetB = open && sm ? $('panel').offsetHeight : 0; Scene3D.S.selected = UI.plot;
   }
-  const txt = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+  const txt = (el, v) => { if (el._t !== v) { el._t = v; el.textContent = v; } }, wid = (el, v) => { v = v.toFixed(1) + '%'; if (el._w !== v) { el._w = v; el.style.width = v; } };
+  let dDay = null, dTxt = '', spB = null;
   function top() {
-    txt($('t-name'), s.name); txt($('t-rank'), _f('Poziom {0}, {1}', s.level, Lang.lc(LVNAME[s.level]))); const nx = LEVELS[s.level + 1]; $('t-xp').style.width = (nx ? (s.xp - LEVELS[s.level]) / (nx - LEVELS[s.level]) * 100 : 100) + '%';
-    const c = $('t-cash').lastElementChild; txt(c, Math.abs(s.cash) >= 1e7 ? big(s.cash) : zl(s.cash)); c.className = s.cash < 0 ? 'neg' : ''; txt($('t-rep').lastElementChild, num(s.rep) + '/100');
-    const d = $('t-date').children; txt(d[0], WEATHER[s.weather].n + (s.overtime ? ', ' + _('nadgodziny') : '')); txt(d[1], Sim.dateOf(s.day).toLocaleDateString(Lang.loc, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })); d[2].firstElementChild.style.width = (s.day % 1 * 100) + '%';
-    document.querySelectorAll('#speed button').forEach((b) => { const v = String(+b.dataset.v === UI.speed); if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v); });
+    txt($('t-name'), s.name); txt($('t-rank'), _f('Poziom {0}, {1}', s.level, Lang.lc(LVNAME[s.level]))); const nx = LEVELS[s.level + 1]; wid($('t-xp'), nx ? (s.xp - LEVELS[s.level]) / (nx - LEVELS[s.level]) * 100 : 100);
+    const c = $('t-cash').lastElementChild; txt(c, Math.abs(s.cash) >= 1e7 ? big(s.cash) : zl(s.cash)); { const k = s.cash < 0 ? 'neg' : ''; if (c.className !== k) c.className = k; } txt($('t-rep').lastElementChild, num(s.rep) + '/100');
+    const d = $('t-date').children; txt(d[0], WEATHER[s.weather].n + (s.overtime ? ', ' + _('nadgodziny') : '')); if (dDay !== Math.floor(s.day)) { dDay = Math.floor(s.day); dTxt = Sim.dateOf(s.day).toLocaleDateString(Lang.loc, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); } txt(d[1], dTxt); wid(d[2].firstElementChild, s.day % 1 * 100);
+    (spB || (spB = [...document.querySelectorAll('#speed button')])).forEach((b) => { const v = String(+b.dataset.v === UI.speed); if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v); });
   }
 
   // ---------- etykiety nad działkami ----------
-  const lab = {};
+  // treść etykiet składamy kilka razy na sekundę (i po każdej akcji gracza), a co klatkę tylko przesuwamy je za kamerą
+  const lab = {}; let labT = 0;
   function labels() {
+    const now = performance.now(); if (now >= labT) { labT = now + 200; labelList(); }
+    for (const i in lab) {
+      const e = lab[i], q = Scene3D.project(e._p || i, e._u), h = !q.ok; if (e._hid !== h) e.hidden = e._hid = h; if (h) continue;
+      const t = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-100%) scale(${Math.max(0.72, Math.min(1, 150 / q.d)).toFixed(2)})`, z = Math.round((2000 - q.d) / 4);
+      if (e._tr !== t) { e._tr = t; e.style.transform = t; } if (e._z !== z) { e._z = z; e.style.zIndex = z; }
+    }
+  }
+  function labelList() {
     const L = $('labels'), seen = {};
     const add = (i, c, html, up, pos, act) => {
-      seen[i] = 1; let e = lab[i]; if (!e) { e = lab[i] = document.createElement('button'); e.tabIndex = -1; e.dataset.act = act || 'plot'; e.dataset.v = pos ? String(i).slice(1) : i; L.appendChild(e); }
-      if (e.className !== c) e.className = c; put(e, html); const q = Scene3D.project(pos || i, up); e.hidden = !q.ok; if (q.ok) { const k = Math.max(0.72, Math.min(1, 150 / q.d)); e.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-100%) scale(${k.toFixed(2)})`; e.style.zIndex = Math.round(2000 - q.d); }
+      seen[i] = 1; let e = lab[i]; if (!e) { e = lab[i] = document.createElement('button'); e.tabIndex = -1; e.dataset.act = act || 'plot'; e.dataset.v = pos ? String(i).slice(1) : i; e.hidden = e._hid = true; L.appendChild(e); }
+      if (e.className !== c) e.className = c; put(e, html); e._u = up; e._p = pos;
     };
     s.projects.forEach((p) => add(p.plot, 'si', `${TYPE[p.type].n}${bar(Sim.projProgress(p), 'y')}${p.block ? `<small>${p.block}</small>` : ''}`, 3));
     s.offers.forEach((o) => { if (!seen[o.plot] && s.plots[o.plot].st !== 'site') add(o.plot, 'of', (o.tender ? _('Przetarg:') + ' ' : '') + TYPE[o.type].n + '<br>' + big(o.price), 2); });
@@ -354,12 +365,24 @@
 
   // ---------- minimapa ----------
   const MH = [-175, -105, -35, 35, 105, 175], MV = [-210, -140, -70, 0, 70, 140, 210], mHL = (z) => (Math.abs(z) === 105 ? 550 : 215), mVL = (x) => (Math.abs(x) === 70 ? 550 : 180);
-  let mT = 0;
+  let mT = 0; const narrow = matchMedia('(max-width:1180px)'), mBase = document.createElement('canvas'); let mSig = '';
   const mGeo = () => { const c = $('mini'), S = Scene3D.S, k = Math.min(c.width / (2 * (S.bx + 45)), c.height / (2 * (S.bz + 45))); return { c, k, w: c.width, h: c.height }; };
   function mini() {
     const c = $('mini'); c.hidden = !UI.miniOn; if (!UI.miniOn) return;
-    const now = performance.now(); if (now - mT < 120) return; mT = now; if (getComputedStyle(c).display === 'none') return;
-    const { k, w, h } = mGeo(), x = c.getContext('2d'), X = (v) => w / 2 + v * k, Y = (v) => h / 2 + v * k, F = window.FD;
+    const now = performance.now(); if (now - mT < 120) return; mT = now;
+    // te same warunki co w style.css; pytanie przeglądarki o styl kazało jej za każdym razem przeliczać stronę
+    const bc = document.body.classList; if (narrow.matches || bc.contains('open') || bc.contains('walk') || bc.contains('photo') || bc.contains('title')) return;
+    const { k, w, h } = mGeo(), X = (v) => w / 2 + v * k, Y = (v) => h / 2 + v * k;
+    // samo miasto rysujemy od nowa tylko po zmianie, na co dzień przesuwa się tylko znacznik kamery
+    let sg = [w, h, k, s.city, s.distOpen, UI.plot].join() + s.offers.map((o) => o.plot).join(); for (const p of s.plots) sg += p.st[0] + p.st[1] + (p.own ? 1 : p.land ? 2 : 0);
+    if (sg !== mSig) { mSig = sg; mBase.width = w; mBase.height = h; miniBase(mBase.getContext('2d'), k, w, h, X, Y); }
+    const x = c.getContext('2d'); x.drawImage(mBase, 0, 0);
+    const C = Scene3D.ctl, cx = X(C.x), cz = Y(C.z), dx = -Math.sin(C.yaw), dz = -Math.cos(C.yaw);
+    x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.moveTo(cx - dx * 6, cz - dz * 6); const sp = 0.55, L = 26; [[-sp], [sp]].forEach(([a], i) => { const ca = Math.cos(a), sa = Math.sin(a), ex = dx * ca - dz * sa, ez = dx * sa + dz * ca; if (i) x.lineTo(cx + ex * L, cz + ez * L); else x.lineTo(cx + ex * L, cz + ez * L); }); x.closePath(); x.fill();
+    x.fillStyle = '#ffffff'; x.strokeStyle = '#17181a'; x.lineWidth = 1.5; x.beginPath(); x.arc(cx, cz, 4, 0, 7); x.fill(); x.stroke();
+  }
+  function miniBase(x, k, w, h, X, Y) {
+    const F = window.FD;
     x.fillStyle = '#7c9055'; x.fillRect(0, 0, w, h); if (s.city === 'jantar') { x.fillStyle = '#3f8fae'; x.fillRect(0, 0, w, Math.max(0, Y(-392))); }
     F.DIST.forEach((D, d) => { if (d < s.distOpen) return; x.fillStyle = '#b9ad5c'; D.blocks.forEach(([cc, r]) => x.fillRect(X((cc - 1.5) * 70 - 30), Y((r - 1) * 70 - 30), 60 * k, 60 * k)); });
     x.fillStyle = '#3d4145'; x.fillRect(X(-63), Y(-28), 56 * k, 56 * k); x.fillStyle = '#f7c600'; x.fillRect(X(-39), Y(-4), 8 * k, 8 * k);
@@ -375,9 +398,6 @@
     F.DIST.forEach((D, d) => { if (!D.outer || d >= s.distOpen) return; D.blocks.forEach(([cc, r]) => { const bx = (cc - 1.5) * 70, bz = (r - 1) * 70; x.moveTo(X(bx - 40), Y(bz - 35)); x.lineTo(X(bx + 40), Y(bz - 35)); x.moveTo(X(bx - 40), Y(bz + 35)); x.lineTo(X(bx + 40), Y(bz + 35)); x.moveTo(X(bx - 35), Y(bz - 35)); x.lineTo(X(bx - 35), Y(bz + 35)); x.moveTo(X(bx + 35), Y(bz - 35)); x.lineTo(X(bx + 35), Y(bz + 35)); }); });
     if (s.plots.some((p) => p.mega)) F.MEGA.forEach((m) => { if (Math.abs(m.x) < 1) { x.moveTo(X(0), Y(Math.sign(m.z) * 180)); x.lineTo(X(0), Y(Math.sign(m.z) * 252)); } else { x.moveTo(X(Math.sign(m.x) * 215), Y(0)); x.lineTo(X(Math.sign(m.x) * 290), Y(0)); } });
     x.stroke();
-    const C = Scene3D.ctl, cx = X(C.x), cz = Y(C.z), dx = -Math.sin(C.yaw), dz = -Math.cos(C.yaw);
-    x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.moveTo(cx - dx * 6, cz - dz * 6); const sp = 0.55, L = 26; [[-sp], [sp]].forEach(([a], i) => { const ca = Math.cos(a), sa = Math.sin(a), ex = dx * ca - dz * sa, ez = dx * sa + dz * ca; if (i) x.lineTo(cx + ex * L, cz + ez * L); else x.lineTo(cx + ex * L, cz + ez * L); }); x.closePath(); x.fill();
-    x.fillStyle = '#ffffff'; x.strokeStyle = '#17181a'; x.lineWidth = 1.5; x.beginPath(); x.arc(cx, cz, 4, 0, 7); x.fill(); x.stroke();
   }
   function miniPick(e) {
     const { c, k, w, h } = mGeo(), r = c.getBoundingClientRect(), px = (e.clientX - r.left) * c.width / r.width, py = (e.clientY - r.top) * c.height / r.height;
