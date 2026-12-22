@@ -438,6 +438,7 @@ Lang.add({
   'Gra zapisana w miejscu {0}.': ['Game saved in slot {0}.', 'Spiel in Platz {0} gespeichert.'],
   'Przeglądarka nie pozwala zapisać gry.': ["The browser won't let the game save.", 'Der Browser lässt das Speichern nicht zu.'],
   'Zapisz do pliku': ['Save to file', 'In Datei speichern'],
+  'Gra zapisuje się sama co kilka dni w miejscu {0}, w pamięci telefonu.': ['The game saves itself every few days in slot {0}, on this phone.', 'Das Spiel speichert sich alle paar Tage selbst in Platz {0}, auf diesem Handy.'],
   'Tryb zdjęć': ['Photo mode', 'Fotomodus'],
   'Wyłącz efekty obrazu': ['Turn off visual effects', 'Bildeffekte aus'],
   'Włącz efekty obrazu': ['Turn on visual effects', 'Bildeffekte an'],
