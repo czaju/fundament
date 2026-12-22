@@ -40,6 +40,8 @@
   const num = (v, d) => Number(v).toLocaleString(LOC[code], { maximumFractionDigits: d || 0 });
   // skróty dużych kwot
   const U = code === 'en' ? { mln: 'M', mld: 'bn' } : code === 'de' ? { mln: 'Mio.', mld: 'Mrd.' } : { mln: 'mln', mld: 'mld' };
+  // waluta: zł po polsku, dolar po angielsku (przed kwotą), euro po niemiecku; kwoty w grze te same
+  const cur = (t) => { t = String(t); if (code === 'en') return /^[-\u2212]/.test(t) ? t[0] + '$' + t.slice(1) : '$' + t; return t + '\u00a0' + (code === 'de' ? '€' : 'zł'); }; // i18n-skip waluta
 
   // tłumaczenie statycznego HTML (ekran startowy, przyciski): tekst węzłów i atrybuty opisowe
   const ATTR = ['aria-label', 'title', 'placeholder', 'alt', 'content'];
@@ -88,7 +90,7 @@
     memo.set(msg, out); return out;
   }
 
-  root.Lang = { code, loc: LOC[code], LANGS, add, D, miss, plural, days, lc, num, U, dom, set, fill, re };
+  root.Lang = { code, loc: LOC[code], LANGS, add, D, miss, plural, days, lc, num, U, cur, dom, set, fill, re };
   root._ = _; root._f = _f;
   if (browser) document.documentElement.lang = code;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -26,8 +26,8 @@
   // ---------- pomocnicze ----------
   const START = Date.UTC(2026, 2, 2);
   const dateOf = (day) => new Date(START + Math.floor(day) * 864e5);
-  const mld = (v) => Lang.num(v / 1e9, 3).replace(/\s/g, '\u00a0') + '\u00a0' + Lang.U.mld + '\u00a0zł'; // i18n-skip waluta
-  const money = (v) => Math.abs(Math.round(v)) >= 1e9 ? mld(v) : Lang.num(Math.round(v)).replace(/\s/g, '\u00a0') + '\u00a0zł'; // i18n-skip waluta
+  const mld = (v) => Lang.cur(Lang.num(v / 1e9, 3).replace(/\s/g, '\u00a0') + (Lang.code === 'en' ? '' : '\u00a0') + Lang.U.mld);
+  const money = (v) => Math.abs(Math.round(v)) >= 1e9 ? mld(v) : Lang.cur(Lang.num(Math.round(v)).replace(/\s/g, '\u00a0'));
 
   const cityOf = (s) => CITY[s.city] || CITY.debowiec;
   // bonus z miasta plus ćwiartka bonusu za odpowiednie poziomy powyżej dziesiątego

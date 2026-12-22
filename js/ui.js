@@ -7,7 +7,7 @@
   const num = (v, d) => Lang.num(v, d);
   const dni = (n) => Lang.days(n);
   // od 999,995 mln, bo ta kwota zaokrągla się już do 1000 mln
-  const big = (v) => (Math.abs(v) >= 999.995e6 ? Sim.mld(v) : Math.abs(v) >= 1e6 ? num(v / 1e6, 2) + ' ' + Lang.U.mln + ' zł' : zl(v)); // i18n-skip (waluta)
+  const big = (v) => (Math.abs(v) >= 999.995e6 ? Sim.mld(v) : Math.abs(v) >= 1e6 ? Lang.cur(num(v / 1e6, 2) + (Lang.code === 'en' ? '' : '\u00a0') + Lang.U.mln) : zl(v));
   const btn = (a, v, t, c, dis, x) => `<button class="b ${c || ''}" data-act="${a}" data-v="${v}"${dis ? ' disabled' : ''}${x || ''}>${t}</button>`;
   const bar = (p, c) => `<div class="bar"><u class="${c || ''}" style="width:${Math.max(0, Math.min(100, p * 100)).toFixed(1)}%"></u></div>`;
   const hat = (t) => `<svg class="hat" viewBox="0 0 30 22"><path d="M4 16a11 11 0 0 1 22 0z" fill="${TRADE[t].c}" stroke="#17181a" stroke-width="1.5"/><path d="M1.5 16h27v3h-27z" fill="${TRADE[t].c}" stroke="#17181a" stroke-width="1.5"/><path d="M13 5h4v8h-4z" fill="#17181a" opacity=".25"/></svg>`;

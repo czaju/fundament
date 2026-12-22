@@ -191,7 +191,7 @@ Lang.add({
   'Pokaż wolne działki': ['Show free plots', 'Freie Grundstücke zeigen'],
   'Wielkie inwestycje': ['Major projects', 'Großprojekte'],
   'Miasto zajęło wszystkie dzielnice. Za obwodnicą wyznaczono cztery tereny: <b>stadion</b> i <b>dworzec</b> pójdą w przetargu, a <b>wieżę widokową</b> i <b>halę widowiskową</b> możesz postawić sam od poziomu 6.': ['The city has filled every district. Four sites have been marked out beyond the ring road: the <b>stadium</b> and the <b>railway station</b> go to tender, while you can build the <b>observation tower</b> and the <b>arena</b> yourself from level 6.', 'Die Stadt hat alle Viertel belegt. Hinter der Umgehungsstraße wurden vier Flächen ausgewiesen: <b>Stadion</b> und <b>Bahnhof</b> gehen in die Ausschreibung, <b>Aussichtsturm</b> und <b>Arena</b> kannst du ab Stufe 6 selbst bauen.'],
-  'To budowy na wiele miesięcy i dziesiątki milionów złotych. Jeśli ich nie weźmiesz, zrobi to konkurencja.': ["These builds take many months and tens of millions of złoty. If you don't take them, the competition will.", 'Das sind Baustellen für viele Monate und zig Millionen Złoty. Wenn du sie nicht nimmst, macht es die Konkurrenz.'],
+  'To budowy na wiele miesięcy i dziesiątki milionów złotych. Jeśli ich nie weźmiesz, zrobi to konkurencja.': ["These builds take many months and tens of millions of dollars. If you don't take them, the competition will.", 'Das sind Baustellen für viele Monate und zig Millionen Euro. Wenn du sie nicht nimmst, macht es die Konkurrenz.'],
   'Pokaż stadion': ['Show the stadium', 'Stadion zeigen'],
 
   // ---------- nowości po aktualizacji ----------

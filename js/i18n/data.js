@@ -264,5 +264,5 @@ Lang.add({
   'Znane nazwisko': ['Big name', 'Großer Name'],
   'Renoma +15 na start, klienci płacą o 5% więcej': ['Reputation +15 at the start, clients pay 5% more', 'Ruf +15 zum Start, Kunden zahlen 5% mehr'],
   'Gruby portfel': ['Deep pockets', 'Dicke Brieftasche'],
-  'Milion złotych więcej na start': ['A million złoty more at the start', 'Eine Million Złoty mehr zum Start'],
+  'Milion złotych więcej na start': ['A million dollars more at the start', 'Eine Million Euro mehr zum Start'],
 });
