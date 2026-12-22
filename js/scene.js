@@ -115,7 +115,7 @@
         const fq = (x0, z0, x1, z1, cc) => lk.quad([x0, -0.02, z1], [x1, -0.02, z1], [x1, -0.02, z0], [x0, -0.02, z0], cc, 2);
         if (rot) { fq(x - 30, z - 30, x - 1, z + 30, a); fq(x + 1, z - 30, x + 30, z + 30, e); lk.box(x, -0.02, z, 2, 0.06, 60, '#7d9a4d'); } else { fq(x - 30, z - 30, x + 30, z - 1, a); fq(x - 30, z + 1, x + 30, z + 30, e); lk.box(x, -0.02, z, 60, 0.06, 2, '#7d9a4d'); }
         if (R() < 0.7) lg.add(M.kit(Array.from({ length: 4 }, () => ['bela', x - 22 + R() * 44, 0, z - 22 + R() * 44, R() * 3, 1.1])));
-        if (k === 0) { const t = M.sign('TEREN POD ZABUDOWĘ\n' + D.n.toUpperCase(), 7, 2.6, '#f7c600', '#17181a'); t.position.set(x, 2.6, z + 31); lg.add(t); sg = t; lk.box(x - 3.2, 0, z + 30.95, 0.16, 3.9, 0.16, '#3d4145'); lk.box(x + 3.2, 0, z + 30.95, 0.16, 3.9, 0.16, '#3d4145'); }
+        if (k === 0) { const t = M.sign(_('TEREN POD ZABUDOWĘ') + '\n' + D.n.toUpperCase(), 7, 2.6, '#f7c600', '#17181a'); t.position.set(x, 2.6, z + 31); lg.add(t); sg = t; lk.box(x - 3.2, 0, z + 30.95, 0.16, 3.9, 0.16, '#3d4145'); lk.box(x + 3.2, 0, z + 30.95, 0.16, 3.9, 0.16, '#3d4145'); }
       });
       og.add(op.mesh()); lg.add(lk.mesh());
       og.visible = false; dg.push({ og, lg, sg, blocks: D.blocks });
@@ -199,7 +199,7 @@
     const cut = id === 'jantar' ? (x, z) => z < SHORE + 26 : id === 'weglowice' ? (x, z) => [[-455, -188, 66], [476, -192, 66], [-522, -172, 60], [409, -172, 46], [172, -432, 58], [448, 200, 58], [500, 172, 46], [-205, 445, 46]].some((c) => Math.hypot(x - c[0], z - c[1]) < c[2]) : () => false, z0 = new T.Matrix4().makeScale(0, 0, 0), m4 = new T.Matrix4(), qt = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
     decor.forEach(({ q, L }) => { L.forEach((l, i) => q.setMatrixAt(i, cut(l[0], l[1]) ? z0 : m4.compose(new T.Vector3(l[0], 0, l[1]), qt.setFromAxisAngle(up, i * 1.7), new T.Vector3(l[2], l[2], l[2])))); q.instanceMatrix.needsUpdate = true; });
     // tablice „teren pod zabudowę” z nazwami dzielnic tego miasta
-    dg.forEach((q, d) => { if (!q) return; const p = q.sg.position.clone(); q.lg.remove(q.sg); q.sg = M.sign('TEREN POD ZABUDOWĘ\n' + DIST[d].n.toUpperCase(), 7, 2.6, '#f7c600', '#17181a'); q.sg.position.copy(p); q.lg.add(q.sg); });
+    dg.forEach((q, d) => { if (!q) return; const p = q.sg.position.clone(); q.lg.remove(q.sg); q.sg = M.sign(_('TEREN POD ZABUDOWĘ') + '\n' + DIST[d].n.toUpperCase(), 7, 2.6, '#f7c600', '#17181a'); q.sg.position.copy(p); q.lg.add(q.sg); });
   }
 
   // ---------- ulepszenia widoczne na budynku ----------
@@ -334,7 +334,7 @@
       this.rim = flatShape(28, 28, [{ x: b.cx, z: 0, w, d }], dirt); this.full = flatShape(28, 28, [], dirt); this.full.visible = false; this.o.add(this.rim, this.full);
       this.pit = grp(this.o); const g = new G(), c = '#7d6143', W = w / 2, D = d / 2; [[[-W, 0, -D], [W, 0, -D]], [[W, 0, D], [-W, 0, D]], [[W, 0, -D], [W, 0, D]], [[-W, 0, D], [-W, 0, -D]]].forEach(([a, e]) => g.quad([a[0], -1, a[2]], [e[0], -1, e[2]], [e[0], 0, e[2]], [a[0], 0, a[2]], c)); g.quad([-W, -1, D], [W, -1, D], [W, -1, -D], [-W, -1, -D], '#8a6c4a'); this.pit.add(g.mesh(solid, false)); this.pit.position.x = b.cx;
       this.props = M.siteProps(this.R); this.o.add(this.props);
-      const t = M.sign((p.own ? 'WŁASNA INWESTYCJA' : 'TABLICA BUDOWY') + '\n' + TYPE[p.type].n + '\nWykonawca: ' + (p.firm || state.name), 2.9, 1.7, p.firm ? '#e9e7e0' : '#f7c600', '#17181a'); t.position.set(11.75, 2.1, 13.3); this.o.add(t);
+      const t = M.sign((p.own ? _('WŁASNA INWESTYCJA') : _('TABLICA BUDOWY')) + '\n' + TYPE[p.type].n + '\n' + _f('Wykonawca: {0}', p.firm || state.name), 2.9, 1.7, p.firm ? '#e9e7e0' : '#f7c600', '#17181a'); t.position.set(11.75, 2.1, 13.3); this.o.add(t);
       if (p.old) { this.old = M.finished(p.old.type, p.old.vr); this.o.add(this.old); }
       this.update(0, true);
     }
@@ -402,7 +402,7 @@
       for (let z = -D; z < D - 1; z += 2.3) [-W, W].forEach((x) => g.box(x, 0.25, z + 1.15, 0.05, 1.6, 2.2, '#d5d8d8', { p: 3 }));
       if (M.has('kontener')) { [-42, -36.6, -31.2].forEach((x) => M.put(g, 'kontener', 'body', x, 0, 44, 0)); M.put(g, 'toaleta', 'body', -26.5, 0, 44.5, 0); for (let i = 0; i < 12; i++) M.put(g, 'paleta', 'body', 30 + (i % 4) * 1.6, 0, 40 + ((i / 4) | 0) * 1.6, 0); }
       g.box(13.4, 0, D + 0.4, 0.15, 4.6, 0.15, '#8d9194'); g.box(18.6, 0, D + 0.4, 0.15, 4.6, 0.15, '#8d9194'); this.o.add(g.mesh());
-      const t = M.sign('WIELKA INWESTYCJA\n' + TYPE[p.type].n + '\nWykonawca: ' + (p.firm || state.name), 5.2, 3, p.firm ? '#e9e7e0' : '#f7c600', '#17181a'); t.position.set(16, 3.1, D + 0.5); this.o.add(t);
+      const t = M.sign(_('WIELKA INWESTYCJA') + '\n' + TYPE[p.type].n + '\n' + _f('Wykonawca: {0}', p.firm || state.name), 5.2, 3, p.firm ? '#e9e7e0' : '#f7c600', '#17181a'); t.position.set(16, 3.1, D + 0.5); this.o.add(t);
       this.pl = [new T.Plane(new T.Vector3(0, -1, 0), 0)];
       this.mats = { s: clipMat(M.solid, this.pl), g: clipMat(M.glass, this.pl), l: clipMat(M.lightMat, this.pl) };
       this.model = M.asset(p.type, { mats: this.mats, lit: 0 }); this.o.add(this.model);
@@ -483,10 +483,10 @@
           if (pl.mega) {
             const pz = flatShape(118, 104, [], grass); pz.position.y = -0.03; v.o.add(pz);
             if (pl.st === 'built') { const b = M.asset(pl.type, { lit: 0.6 }); v.o.add(b); v.b = b; v.h = new T.Box3().setFromObject(b).max.y; }
-            else { const g = new G(); [[-57, -50], [57, -50], [-57, 50], [57, 50]].forEach(([x, z]) => { g.box(x, 0, z, 0.25, 1.4, 0.25, '#d4213d'); }); g.box(13.4, 0, 50.4, 0.15, 4.6, 0.15, '#8d9194'); g.box(18.6, 0, 50.4, 0.15, 4.6, 0.15, '#8d9194'); v.o.add(g.mesh()); const t = M.sign('TEREN INWESTYCYJNY MIASTA\n' + TYPE[pl.mega].n, 5.2, 2.2, '#f2f0ea', '#17181a'); t.position.set(16, 3.3, 50.5); v.o.add(t); v.h = 5; }
+            else { const g = new G(); [[-57, -50], [57, -50], [-57, 50], [57, 50]].forEach(([x, z]) => { g.box(x, 0, z, 0.25, 1.4, 0.25, '#d4213d'); }); g.box(13.4, 0, 50.4, 0.15, 4.6, 0.15, '#8d9194'); g.box(18.6, 0, 50.4, 0.15, 4.6, 0.15, '#8d9194'); v.o.add(g.mesh()); const t = M.sign(_('TEREN INWESTYCYJNY MIASTA') + '\n' + TYPE[pl.mega].n, 5.2, 2.2, '#f2f0ea', '#17181a'); t.position.set(16, 3.3, 50.5); v.o.add(t); v.h = 5; }
           } else v.o.add(flatShape(28, 28, [], grass));
           if (pl.mega) { /* gotowe */ } else if (pl.st === 'built') { const b = M.finished(pl.type, pl.vr); v.o.add(b); v.b = b; v.h = b.userData.H; if (pl.imp) v.o.add(extras(b, pl, q.ry)); } else if (pl.st === 'ruin') v.o.add(M.finished('ruin', pl.vr || 1));
-          else { const R = rng(i + 3), L = []; for (let k = 0; k < 8; k++) L.push(['krzak', -12 + R() * 24, 0, -12 + R() * 22, R() * 6, 0.6 + R() * 0.7]); L.push(['tabliczka', 10.8, 0, 12]); if (R() < 0.6) L.push([R() < 0.5 ? 'drzewo_a' : 'drzewo_b', -10 + R() * 4, 0, -9, R() * 6, 1 + R() * 0.5]); if (R() < 0.35) L.push(['glaz', 6 + R() * 5, 0, -8 + R() * 6, R() * 6, 0.5]); v.o.add(M.kit(L)); const t = pl.land ? M.sign('TWOJA DZIAŁKA', 2.8, 0.9, '#1f8f6a', '#ffffff') : M.sign('DZIAŁKA ' + (i + 1), 2.8, 0.9, '#f2f0ea', '#17181a'); t.position.set(10.8, 1.6, 12.04); v.o.add(t); }
+          else { const R = rng(i + 3), L = []; for (let k = 0; k < 8; k++) L.push(['krzak', -12 + R() * 24, 0, -12 + R() * 22, R() * 6, 0.6 + R() * 0.7]); L.push(['tabliczka', 10.8, 0, 12]); if (R() < 0.6) L.push([R() < 0.5 ? 'drzewo_a' : 'drzewo_b', -10 + R() * 4, 0, -9, R() * 6, 1 + R() * 0.5]); if (R() < 0.35) L.push(['glaz', 6 + R() * 5, 0, -8 + R() * 6, R() * 6, 0.5]); v.o.add(M.kit(L)); const t = pl.land ? M.sign(_('TWOJA DZIAŁKA'), 2.8, 0.9, '#1f8f6a', '#ffffff') : M.sign(_f('DZIAŁKA {0}', i + 1), 2.8, 0.9, '#f2f0ea', '#17181a'); t.position.set(10.8, 1.6, 12.04); v.o.add(t); }
         }
       }
       if (v.site && p) { v.site.p = p; v.site.update(dt); }

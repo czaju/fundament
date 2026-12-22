@@ -265,3 +265,8 @@ body.photo #camv{bottom:16px}
 @media(min-width:821px){body.open #camv{right:432px;bottom:12px}}
 @media(min-width:821px) and (max-width:1040px){body.open #camv{right:392px;bottom:88px}}
 .zyc{margin-top:9px;padding:7px 10px;background:#fff3c4;border-radius:4px;font-size:14.5px}
+/* wybór języka na ekranie startowym */
+#sform .lng{margin:4px 0 0}#sform .lng legend{font-size:14px;margin-bottom:4px}
+#langs button{min-height:34px;font-size:14.5px}
+/* aplikacja na Androida: pobieranie plików z WebView nie działa */
+body.native dialog a[download]{display:none}

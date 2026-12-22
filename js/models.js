@@ -330,7 +330,7 @@
       yard(b, 0.9, 1); return { W: W + 4.8, D, H: 9, cx: 2.4 };
     },
     pawilon(b) {
-      const W = 18, D = 12, ac = ['#c8371e', '#1f7a4c', '#1c5fa8'][Math.floor(b.R() * 3)], nm = ['SPIŻARNIA', 'SKLEP U ZOSI', 'DELIKATESY', 'MARKET'][Math.floor(b.R() * 4)];
+      const W = 18, D = 12, ac = ['#c8371e', '#1f7a4c', '#1c5fa8'][Math.floor(b.R() * 3)], nm = [_('SPIŻARNIA'), _('SKLEP U ZOSI'), _('DELIKATESY'), _('MARKET')][Math.floor(b.R() * 4)];
       b.fund(W, D, 1.1);
       const y = b.body({ W, D, n: 1, fh: 4.4, wall: (f, s) => (s === 0 ? '#eceae4' : '#e2dfd6'), fr: '#3d4145', ops: (s) => (s === 0 ? [{ u: -5.6, w: 5, y: 0.3, h: 2.8 }, { u: 0, w: 3.2, y: 0.02, h: 3 }, { u: 5.6, w: 5, y: 0.3, h: 2.8 }] : s === 1 ? [{ u: -3, w: 3, y: 0.3, h: 2.6 }] : s === 2 ? [{ u: -5, w: 2.6, y: 0, h: 2.8, door: '#8d9194', gate: 1 }, { u: 2, w: 1, y: 0, h: 2.2, door: '#5b5f63' }] : []) });
       b.flat({ W, D, y, h: 0.8, col: '#d7d4cb' });
@@ -357,7 +357,7 @@
       [-1, 1].forEach((x) => { const s = b.step('dach', 0.05); const X = x * (W / 2), A = [X, H + 0.15, -D / 2], B2 = [X, H + 0.15, D / 2], C = [X, H + 1.85, 0]; s.s.tri(A, B2, C, c); s.s.tri(B2, A, C, c); });
       const t = b.step('wyk', 0.3); t.s.box(0, H - 0.55, D / 2 + 0.12, W + 0.3, 0.7, 0.1, ac); t.s.box(W / 2 + 0.12, H - 0.55, 0, 0.1, 0.7, D + 0.2, ac); t.s.box(-W / 2 - 0.12, H - 0.55, 0, 0.1, 0.7, D + 0.2, ac);
       [-8, -2.7, 2.6].forEach((x) => { t.s.box(x, 0, D / 2 + 0.5, 3.8, 1.1, 0.8, '#3a3d40'); t.s.box(x, 4.2, D / 2 + 0.9, 4, 0.16, 1.6, '#3d4145'); });
-      b.sign('wyk', 0.5, 'LOGISTYKA', 8.2, 4.9, D / 2 + 0.2, 5, 1.2, c, '#1b1d1f');
+      b.sign('wyk', 0.5, _('LOGISTYKA'), 8.2, 4.9, D / 2 + 0.2, 5, 1.2, c, '#1b1d1f');
       const p = b.step('wyk', 0.8); p.s.box(0, 0, 11, 27, 0.05, 5.6, '#5a5c5e'); truckG(p.s, p.g, -8, 11.4, Math.PI / 2, ac, 0.8);
       return { W, D, H: 9 };
     },
@@ -372,7 +372,7 @@
       [-5, 5].forEach((x) => l.s.box(x, y2, -1.5, 1.4, 2.6, 0.8, '#a8573b', { p: 1 }));
       const s = b.step('wyk', 0.8); s.s.box(0, 3.85, D / 2 + 0.22, W + 0.5, 0.35, 0.5, tr); [-6.4, 6.4].forEach((x) => [1, 2].forEach((f) => { s.s.box(x, g + f * 3.3 - 0.05, D / 2 + 0.6, 2.6, 0.18, 1, tr); for (let i = 0; i < 8; i++) s.s.box(x - 1.2 + i * 0.34, g + f * 3.3 + 0.13, D / 2 + 1.05, 0.05, 0.85, 0.05, '#2c2f31'); s.s.box(x, g + f * 3.3 + 0.95, D / 2 + 1.05, 2.5, 0.06, 0.07, '#2c2f31'); }));
       [['#a8322a', -6.5, 3.6], ['#2f6b4c', -2.4, 3.2], ['#b5862c', 4.1, 3]].forEach((q) => s.s.box(q[1], 3.05, D / 2 + 0.75, q[2], 0.1, 1.3, q[0], { rx: 0.35 }));
-      b.sign('wyk', 0.85, 'PIEKARNIA', -6.5, 3.55, D / 2 + 0.3, 3, 0.5, '#a8322a', '#fff'); b.sign('wyk', 0.87, 'KSIĘGARNIA', -2.4, 3.55, D / 2 + 0.3, 2.8, 0.5, '#2f6b4c', '#fff');
+      b.sign('wyk', 0.85, _('PIEKARNIA'), -6.5, 3.55, D / 2 + 0.3, 3, 0.5, '#a8322a', '#fff'); b.sign('wyk', 0.87, _('KSIĘGARNIA'), -2.4, 3.55, D / 2 + 0.3, 2.8, 0.5, '#2f6b4c', '#fff');
       const p = b.step('wyk', 0.9); p.s.box(0, 0, 9.7, 26, 0.06, 8, '#b7b0a2', { p: 2 }); [-9, 9].forEach((x) => { p.s.box(x, 0, 11, 1.6, 0.5, 1.6, CON2); b.tree(p.s, x, 11, 1.2); }); b.tree(p.s, -8, -10, 1.3); b.tree(p.s, 5, -10.5, 1.1);
       return { W, D, H: 19 };
     },
@@ -383,7 +383,7 @@
       b.flat({ W, D, y, h: 0.8, units: 3 });
       const s = b.step('wyk', 0.72); for (let f = 0; f < 3; f++) for (let i = 0; i < 8; i++) if ((i + f) % 2) s.s.box(-W / 2 + 0.4 + (W - 0.8) * i / 8, 0.15 + f * 3.5 + 0.8, D / 2 + 0.15, 0.6, 2, 0.1, ['#e8a31c', '#2f86c9', '#d8541f', '#5a9a48'][(i + f * 3) % 4]);
       s.s.box(0, 3, D / 2 + 2, 7, 0.3, 4, ac); [-3, 3].forEach((x) => s.s.cyl(x, 0, D / 2 + 3.6, 0.18, 0.18, 3, 8, '#e9e7e0')); s.s.box(0, 0, D / 2 + 1.8, 8, 0.2, 3.6, CON);
-      b.sign('wyk', 0.8, 'SZKOŁA PODSTAWOWA', 0, 3.75, D / 2 + 3.9, 7, 0.9, ac, '#ffffff');
+      b.sign('wyk', 0.8, _('SZKOŁA PODSTAWOWA'), 0, 3.75, D / 2 + 3.9, 7, 0.9, ac, '#ffffff');
       const p = b.step('wyk', 0.86); p.s.box(8.6, 0, 11.4, 8.4, 0.06, 4.6, '#b5502e'); p.s.box(8.6, 0.06, 11.4, 7.6, 0.01, 0.1, '#fff'); [4.8, 12.4].forEach((x) => { p.s.box(x, 0, 11.4, 0.12, 2.8, 0.12, '#ddd'); p.s.box(x, 2.3, 11.4, 0.1, 0.9, 1.4, '#fff'); });
       p.s.box(-9, 0, 11.4, 7, 0.06, 4.6, '#d9b16a'); p.s.box(-10.6, 0, 11.4, 0.15, 2, 0.15, '#c8371e'); p.s.box(-8, 0, 11.4, 0.15, 2, 0.15, '#c8371e'); p.s.box(-9.3, 1.95, 11.4, 2.8, 0.12, 0.12, '#c8371e'); p.s.box(-9.3, 0.5, 11.4, 0.6, 0.06, 0.3, '#2f86c9'); p.s.box(-6.6, 0.4, 11.4, 0.5, 0.1, 3, '#e8a31c', { rx: 0.3 });
       [-11, -4, 4, 11].forEach((x) => b.tree(p.s, x, -10.5, 1 + b.R() * 0.4)); p.s.cyl(3.9, 0, 9.5, 0.07, 0.05, 7, 6, '#ddd'); p.s.box(4.8, 6.1, 9.5, 1.7, 0.45, 0.04, '#ffffff'); p.s.box(4.8, 5.65, 9.5, 1.7, 0.45, 0.04, '#d4213d');
@@ -406,7 +406,7 @@
       b.flat({ W, D, y, h: 0.9, units: 2 });
       const h = b.step('wyk', 0.7); h.s.cyl(5, y + 1.6, 0, 5.4, 5.4, 0.3, 20, '#6b7073'); h.s.cyl(5, y + 0.2, 0, 2, 2.4, 1.4, 10, CON2); h.s.cyl(5, y + 1.9, 0, 4.6, 4.6, 0.02, 24, '#e8c51c'); h.s.cyl(5, y + 1.92, 0, 4.2, 4.2, 0.02, 24, '#6b7073'); [[-1.2, 0.5, 4], [1.2, 0.5, 4]].forEach((q) => h.s.box(5 + q[0], y + 1.95, 0, q[1], 0.02, q[2], '#fff')); h.s.box(5, y + 1.95, 0, 2.4, 0.02, 0.5, '#fff');
       const s = b.step('wyk', 0.75); s.s.box(0, 3.2, D / 2 + 2.4, 9, 0.35, 4.6, '#2c6f86'); [-4, 4].forEach((x) => s.s.box(x, 0, D / 2 + 4.2, 0.4, 3.2, 0.4, '#e9e7e0')); s.s.box(0, 0, D / 2 + 2.4, 10, 0.1, 5, '#8d9194');
-      b.sign('wyk', 0.8, 'SZPITAL', 0, y - 1.5, D / 2 + 0.4, 9, 2, '#2c6f86', '#ffffff'); b.sign('wyk', 0.82, 'IZBA PRZYJĘĆ', 0, 3.95, D / 2 + 4.7, 7, 0.9, '#c8371e', '#ffffff');
+      b.sign('wyk', 0.8, _('SZPITAL'), 0, y - 1.5, D / 2 + 0.4, 9, 2, '#2c6f86', '#ffffff'); b.sign('wyk', 0.82, _('IZBA PRZYJĘĆ'), 0, 3.95, D / 2 + 4.7, 7, 0.9, '#c8371e', '#ffffff');
       const p = b.step('wyk', 0.88); p.s.box(0, 0, 11.6, 27, 0.05, 3.8, '#5a5c5e'); van(p.s, p.g, 8, 11.6, 0); b.tree(p.s, -11.5, -10.5, 1.2); b.tree(p.s, 11.5, -10.5, 1.2); b.hedge(p.s, 0, -11, 18, 0.9);
       return { W, D, H: 23 };
     },
@@ -417,7 +417,7 @@
       b.hip({ W, D, y, H: 2.2, tile: '#d8541f', ov: 0.7 });
       const s = b.step('wyk', 0.7); for (let i = 0; i < 6; i++) s.s.box(-W / 2 + 0.6 + i * 3.16, 0.15, D / 2 + 0.17, 0.45, 3.2, 0.06, C[i % 4]);
       s.s.box(1, 2.75, D / 2 + 0.9, 2.4, 0.16, 1.6, C[1]); [0.1, 1.9].forEach((x) => s.s.box(x, 0, D / 2 + 1.5, 0.12, 2.75, 0.12, '#e9e7e0'));
-      b.sign('wyk', 0.75, 'PRZEDSZKOLE SŁONECZKO', -3.6, 2.95, D / 2 + 0.22, 6.4, 0.7, '#2f86c9', '#ffffff');
+      b.sign('wyk', 0.75, _('PRZEDSZKOLE SŁONECZKO'), -3.6, 2.95, D / 2 + 0.22, 6.4, 0.7, '#2f86c9', '#ffffff');
       const p = b.step('wyk', 0.86); p.s.box(0, 0, 9.6, 25, 0.05, 6.4, '#7fb069');
       p.s.box(-8.5, 0, 10, 3, 0.35, 3, '#c9a46a'); p.s.box(-8.5, 0.3, 10, 2.6, 0.06, 2.6, '#ead49e');
       p.s.box(-3.6, 0, 10, 1.2, 2, 1.2, C[0]); p.s.box(-2.1, 0.95, 10, 3.2, 0.12, 0.9, C[1], { rz: -0.55 }); p.s.box(-4.4, 0, 10, 0.1, 2, 0.6, C[2], { rz: 0.3 });
@@ -428,7 +428,7 @@
       return { W, D, H: 7 };
     },
     stacja(b) {
-      const W = 12, D = 7, ac = ['#1f7a4c', '#c8371e', '#1c5fa8'][Math.floor(b.R() * 3)], nm = ['PALIWO 24', 'TANKUJ', 'STACJA NA RONDZIE'][Math.floor(b.R() * 3)];
+      const W = 12, D = 7, ac = ['#1f7a4c', '#c8371e', '#1c5fa8'][Math.floor(b.R() * 3)], nm = [_('PALIWO 24'), _('TANKUJ'), _('STACJA NA RONDZIE')][Math.floor(b.R() * 3)];
       b.fund(W, D, 1);
       const y = b.body({ W, D, n: 1, fh: 3.6, wall: (f, s) => (s === 0 ? '#f2f2ee' : '#e4e2dc'), fr: '#3d4145', ops: (s) => (s === 0 ? [{ u: -3, w: 4.6, y: 0.3, h: 2.8 }, { u: 1.6, w: 1.8, y: 0.02, h: 2.8 }, { u: 4.4, w: 2.2, y: 0.3, h: 2.8 }] : s === 2 ? [{ u: 3, w: 1, y: 0, h: 2.2, door: '#5b5f63' }] : []) });
       b.flat({ W, D, y, h: 0.6, units: 1 });
@@ -437,7 +437,7 @@
       const c3 = b.step('wyk', 0.5); c3.s.box(0, 5.25, 8.1, 14.1, 0.32, 7.5, ac); c3.s.box(0, 5.12, 8.1, 13, 0.04, 6.4, '#fdf6d8');
       const pu = b.step('inst', 0.5); [-2.5, 2.5].forEach((x) => { pu.s.box(x, 0, 8.1, 1.2, 0.2, 4.4, CON); [7, 9.2].forEach((z) => { pu.s.box(x, 0.2, z, 0.7, 1.7, 0.5, '#e9e7e0'); pu.s.box(x, 1.4, z + 0.26, 0.5, 0.3, 0.02, ac); pu.g.box(x, 1.05, z + 0.26, 0.4, 0.25, 0.02, '#22313a'); }); });
       const sg = b.step('wyk', 0.8); sg.s.box(10.8, 0, 11.6, 0.4, 5.2, 0.4, '#3d4145'); sg.s.box(10.8, 5.2, 11.6, 2.8, 2.4, 0.3, ac);
-      b.sign('wyk', 0.85, nm + '\nON 6,49\nPB 6,29', 10.8, 6.4, 11.78, 2.5, 2.1, ac, '#ffffff');
+      b.sign('wyk', 0.85, nm + '\n' + _('ON 6,49') + '\n' + _('PB 6,29'), 10.8, 6.4, 11.78, 2.5, 2.1, ac, '#ffffff');
       b.sign('wyk', 0.82, nm, 0, 5.41, 11.87, 6, 0.4, ac, '#ffffff');
       const p = b.step('wyk', 0.88); p.s.box(0, 0, 8.4, 27, 0.05, 9.6, '#5a5c5e'); car(p.s, p.g, -4.2, 8.1, 0, '#b5342b'); car(p.s, p.g, 4.2, 7, Math.PI, '#d9d7d0');
       b.tree(p.s, -11, -9, 1.1); b.tree(p.s, 11, -9, 1.2); b.hedge(p.s, 0, -10.5, 18, 0.8);
@@ -451,13 +451,13 @@
       b.flat({ W, D, y, h: 0.6, units: 1 });
       const t = b.step('konstr', 0.92); t.s.box(W / 2 - 1.6, y, -D / 2 + 1.6, 3.2, 6, 3.2, br, { p: 1 });
       const tt = b.step('dach', 0.85); tt.s.box(W / 2 - 1.6, y + 6, -D / 2 + 1.6, 3.8, 0.3, 3.8, '#3d4145'); tt.s.box(W / 2 - 1.6, y + 6.3, -D / 2 + 1.6, 0.12, 2.2, 0.12, '#8d9194'); tt.g.box(W / 2 - 1.6, y + 2, -D / 2 + 3.22, 0.5, 3, 0.05, GLS[0]);
-      b.sign('wyk', 0.8, 'STRAŻ POŻARNA', 0, 4.25, D / 2 + 0.2, 9, 0.6, '#c8371e', '#ffffff');
+      b.sign('wyk', 0.8, _('STRAŻ POŻARNA'), 0, 4.25, D / 2 + 0.2, 9, 0.6, '#c8371e', '#ffffff');
       const p = b.step('wyk', 0.88); p.s.box(0, 0, 9.4, W + 4, 0.06, 6.6, '#9a978f'); truckG(p.s, p.g, 0, 9.8, Math.PI / 2, '#c8371e', 0.85);
       p.s.box(-9, 0, 9.4, 0.14, 7, 0.14, '#d9d7d0'); p.s.box(-8.5, 6.2, 9.4, 1, 0.6, 0.04, '#c8371e'); b.tree(p.s, 11.5, -9, 1.2); b.tree(p.s, -11.5, -9, 1); b.hedge(p.s, 0, -10.6, 18, 0.8);
       return { W, D, H: y + 7 };
     },
     hotel(b) {
-      const W = 22, D = 12, ac = ['#8a3b2b', '#2f4a6b', '#3c5a4a'][Math.floor(b.R() * 3)], nm = ['HOTEL POD LIPAMI', 'HOTEL CENTRUM', 'HOTEL RELAKS'][Math.floor(b.R() * 3)];
+      const W = 22, D = 12, ac = ['#8a3b2b', '#2f4a6b', '#3c5a4a'][Math.floor(b.R() * 3)], nm = [_('HOTEL POD LIPAMI'), _('HOTEL CENTRUM'), _('HOTEL RELAKS')][Math.floor(b.R() * 3)];
       b.fund(W, D, 2);
       const g = b.body({ W, D, n: 1, fh: 4.2, k1: 0.2, wall: '#3d4145', fr: '#2b2e30', ops: (s) => (s === 0 ? [{ u: -6.5, w: 6, y: 0.3, h: 3.2 }, { u: 0, w: 4, y: 0.02, h: 3.4 }, { u: 6.5, w: 6, y: 0.3, h: 3.2 }] : s === 2 ? even(W, 4, 2, 1, 2) : even(D, 2, 2, 0.5, 2.6, 1)) });
       const y = b.body({ W, D, n: 5, fh: 3.1, y: g, k0: 0.22, raw: '#b9b6ae', wall: (f, s) => (s % 2 ? '#d9d4c8' : '#efe9dc'), trim: '#ffffff', band: ac, ops: (s) => (s % 2 ? even(D, 2, 1.3, 0.7, 1.8, 1.4) : even(W, 7, 1.5, 0.5, 2.1, 0.6)) });
@@ -470,7 +470,7 @@
       return { W, D, H: y + 3 };
     },
     market(b) {
-      const W = 25, D = 15, ac = ['#e8541f', '#1f7a4c', '#c8371e'][Math.floor(b.R() * 3)], nm = ['ŚWIEŻY KOSZYK', 'MARKET POD LASEM', 'DOBRE ZAKUPY'][Math.floor(b.R() * 3)];
+      const W = 25, D = 15, ac = ['#e8541f', '#1f7a4c', '#c8371e'][Math.floor(b.R() * 3)], nm = [_('ŚWIEŻY KOSZYK'), _('MARKET POD LASEM'), _('DOBRE ZAKUPY')][Math.floor(b.R() * 3)];
       b.fund(W, D, 1.2);
       const y = b.body({ W, D, n: 1, fh: 6, wall: (f, s) => (s === 0 ? '#e9e7e0' : '#c9ccca'), fr: '#3d4145', pat: 3, ops: (s) => (s === 0 ? [{ u: -6, w: 10, y: 0.3, h: 4.2 }, { u: 2.5, w: 4, y: 0.02, h: 4.4 }, { u: 8.5, w: 5, y: 0.3, h: 4.2 }] : s === 2 ? [{ u: -7, w: 3.6, y: 0, h: 4, door: '#8d9194', gate: 1 }, { u: -2.5, w: 3.6, y: 0, h: 4, door: '#8d9194', gate: 1 }] : []) });
       b.flat({ W, D, y, h: 0.9, units: 4 });
@@ -502,12 +502,12 @@
       const p = b.step('wyk', 0.88); p.s.box(0, 0, 12.2, 8, 0.06, 3.6, '#5a5c5e'); p.s.box(-3.8, 0, 11.4, 0.6, 1.2, 0.4, '#3d4145'); p.s.box(-1.4, 1, 11.4, 4, 0.12, 0.12, '#d4213d');
       return { W, D, H: n * fh + 3 };
     },
-    apartamentowiec(b) { return apt(b, 10, 'APARTAMENTY PARK', 20, 12); },
-    rezydencja(b) { return apt(b, 22, ['REZYDENCJA OGRODY', 'WIEŻA SŁONECZNA', 'APARTAMENTY KORONA'][Math.floor(b.R() * 3)], 20, 14, 2.6); },
-    kampus(b) { return tower(b, [[22, 18, 8], [18, 16, 6]], 3.6, ['#3f6f86', '#55706a', '#4a5f7a'][Math.floor(b.R() * 3)], ['KAMPUS NOVA', 'TECHPARK', 'BIURA PÓŁNOC'][Math.floor(b.R() * 3)], 2.8); },
-    drapacz(b) { return tower(b, [[22, 22, 10], [19, 19, 12], [15, 15, 10], [11, 11, 8]], 3.5, '#24566e', 'SKY TOWER DĘBOWIEC', 3.4, 1); },
+    apartamentowiec(b) { return apt(b, 10, _('APARTAMENTY PARK'), 20, 12); },
+    rezydencja(b) { return apt(b, 22, [_('REZYDENCJA OGRODY'), _('WIEŻA SŁONECZNA'), _('APARTAMENTY KORONA')][Math.floor(b.R() * 3)], 20, 14, 2.6); },
+    kampus(b) { return tower(b, [[22, 18, 8], [18, 16, 6]], 3.6, ['#3f6f86', '#55706a', '#4a5f7a'][Math.floor(b.R() * 3)], [_('KAMPUS NOVA'), 'TECHPARK', _('BIURA PÓŁNOC')][Math.floor(b.R() * 3)], 2.8); },
+    drapacz(b) { return tower(b, [[22, 22, 10], [19, 19, 12], [15, 15, 10], [11, 11, 8]], 3.5, '#24566e', 'SKY TOWER DĘBOWIEC', 3.4, 1); }, // i18n-skip (nazwa własna)
     galeria(b) {
-      const W = 26, D = 21, fh = 5, ac = ['#c8371e', '#2c6fb0', '#7d5aa6'][Math.floor(b.R() * 3)], nm = ['GALERIA DĘBOWIEC', 'CENTRUM ZAKUPÓW', 'GALERIA NOVA'][Math.floor(b.R() * 3)];
+      const W = 26, D = 21, fh = 5, ac = ['#c8371e', '#2c6fb0', '#7d5aa6'][Math.floor(b.R() * 3)], nm = [_f('GALERIA {0}', 'DĘBOWIEC'), _('CENTRUM ZAKUPÓW'), _('GALERIA NOVA')][Math.floor(b.R() * 3)]; // i18n-skip (DĘBOWIEC to nazwa miasta)
       b.fund(W, D, 2.4);
       const y = b.body({ W, D, n: 3, fh, raw: '#b9b6ae', fine: false, fr: '#3d4145', wall: (f, s) => (s === 0 ? (f % 2 ? '#d9d4c8' : '#c9b9a0') : '#cfcac0'), pat: 3, ops: (s, f) => (s === 0 ? (f === 0 ? [{ u: -8, w: 6, y: 0.3, h: 4 }, { u: 0, w: 6, y: 0.02, h: 4.4 }, { u: 8, w: 6, y: 0.3, h: 4 }] : [{ u: -5, w: 12, y: 1, h: 3 }]) : s === 2 ? (f === 0 ? [{ u: -6, w: 4, y: 0, h: 4, door: '#8d9194', gate: 1 }, { u: 6, w: 4, y: 0, h: 4, door: '#8d9194', gate: 1 }] : []) : even(D, 3, 3, 1, 3, 1)) });
       b.flat({ W, D, y, h: 1, units: 5 });
@@ -518,8 +518,8 @@
       const p = b.step('wyk', 0.88); p.s.box(0, 0, 12.4, 27, 0.06, 3, '#bdb8ac', { p: 2 }); [-11, -5, 5].forEach((x) => { p.s.box(x, 0, 12.4, 1.6, 0.5, 1.6, '#7c7f80'); b.tree(p.s, x, 12.4, 1); });
       return { W, D, H: y + 3 };
     },
-    biurowiec(b) { return tower(b, [[18, 15, 11]], 3.6, ['#3f6f86', '#4b7a6f', '#5c6f8c'][Math.floor(b.R() * 3)], ['NORD', 'ATRIUM', 'KWADRAT'][Math.floor(b.R() * 3)], 2.6); },
-    wiezowiec(b) { return tower(b, [[20, 20, 8], [17, 17, 9], [13, 13, 8]], 3.5, '#2f6a86', 'WIEŻA PÓŁNOC', 3, 1); },
+    biurowiec(b) { return tower(b, [[18, 15, 11]], 3.6, ['#3f6f86', '#4b7a6f', '#5c6f8c'][Math.floor(b.R() * 3)], ['NORD', 'ATRIUM', _('KWADRAT')][Math.floor(b.R() * 3)], 2.6); },
+    wiezowiec(b) { return tower(b, [[20, 20, 8], [17, 17, 9], [13, 13, 8]], 3.5, '#2f6a86', _('WIEŻA PÓŁNOC'), 3, 1); },
   };
 
   // wieża mieszkalna z balkonami; n pięter
@@ -735,9 +735,11 @@
     const k = Array.isArray(sc) ? sc : [sc || 1, sc || 1, sc || 1], m = new T3.Matrix4().compose(new T3.Vector3(x, y, z), new T3.Quaternion().setFromAxisAngle(UP, ry || 0), new T3.Vector3(k[0], k[1], k[2])), c = (tint || []).map((q) => new T3.Color(q));
     return AS[n].parts.map((pt) => ({ n, pn: pt.n, m: pt.o[0] || pt.o[1] || pt.o[2] ? m.clone().multiply(new T3.Matrix4().makeTranslation(pt.o[0], pt.o[1], pt.o[2])) : m, tA: c[0] || WHT, tB: c[1] || c[0] || WHT, mul: pt.n === 'crown' ? crown || CROWN[Math.abs(Math.round(x * 7 + z * 3)) % 4] : null }));
   }
+  // napisy z modeli (assets3.js) tłumaczone linia po linii; klucze w js/i18n/main.js
+  const signTxt = (t) => t.split('\n').map((l) => _(l)).join('\n');
   function describe(key, seed) {
-    const A = AS[key], R = rng(seed + 5), pk = (L) => (L.length ? L[Math.floor(R() * L.length)] : '#ffffff'), a = pk(A.A), c = pk(A.B), tA = new T3.Color(a), tB = new T3.Color(c), city = ((window.FD && window.FD.cityName) || 'Dębowiec').toUpperCase();
-    const signs = A.signs.map(([st, at, tx, x, y, z, w, h, bg, fg, ry]) => ({ st, at, text: tx[Math.floor(R() * tx.length)].replace('{CITY}', city), x, y, z, w, h, bg: bg === 'A' ? a : bg === 'B' ? c : bg, fg, ry }));
+    const A = AS[key], R = rng(seed + 5), pk = (L) => (L.length ? L[Math.floor(R() * L.length)] : '#ffffff'), a = pk(A.A), c = pk(A.B), tA = new T3.Color(a), tB = new T3.Color(c), city = ((window.FD && window.FD.cityName) || 'Dębowiec').toUpperCase(); // i18n-skip (nazwa miasta)
+    const signs = A.signs.map(([st, at, tx, x, y, z, w, h, bg, fg, ry]) => ({ st, at, text: signTxt(tx[Math.floor(R() * tx.length)]).replace('{CITY}', city), x, y, z, w, h, bg: bg === 'A' ? a : bg === 'B' ? c : bg, fg, ry }));
     const ents = A.steps.map(([st, at, pn, x, y, z, raw]) => ({ st, at, raw, n: key, pn, m: new T3.Matrix4().makeTranslation(x, y, z), tA, tB, win: 1 }));
     A.props.forEach(([st, at, n, x, y, z, ry, sc, cl]) => parts(n, x, y, z, ry, sc, cl.map((q) => (q === 'A' ? a : q === 'B' ? c : q)), CROWN[Math.floor(R() * 4)]).forEach((e) => ents.push(Object.assign(e, { st, at, prop: 1 }))));
     return { ents, signs, meta: A };

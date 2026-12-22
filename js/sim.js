@@ -26,8 +26,8 @@
   // ---------- pomocnicze ----------
   const START = Date.UTC(2026, 2, 2);
   const dateOf = (day) => new Date(START + Math.floor(day) * 864e5);
-  const mld = (v) => (v / 1e9).toLocaleString('pl-PL', { maximumFractionDigits: 3 }) + '\u00a0mld\u00a0zł';
-  const money = (v) => Math.abs(Math.round(v)) >= 1e9 ? mld(v) : Math.round(v).toLocaleString('pl-PL').replace(/\s/g, '\u00a0') + '\u00a0zł';
+  const mld = (v) => Lang.num(v / 1e9, 3).replace(/\s/g, '\u00a0') + '\u00a0' + Lang.U.mld + '\u00a0zł'; // i18n-skip waluta
+  const money = (v) => Math.abs(Math.round(v)) >= 1e9 ? mld(v) : Lang.num(Math.round(v)).replace(/\s/g, '\u00a0') + '\u00a0zł'; // i18n-skip waluta
 
   const cityOf = (s) => CITY[s.city] || CITY.debowiec;
   // bonus z miasta plus ćwiartka bonusu za odpowiednie poziomy powyżej dziesiątego
@@ -134,8 +134,8 @@
     refreshCands(s);
     (s.level > 1 ? ['dom', 'willa', 'garaz'] : ['garaz', 'dom', 'garaz']).forEach((t) => addOffer(s, t));
     s.hist.push({ d: 0, c: s.cash });
-    note(s, 'Firma zarejestrowana. Powodzenia, szefie!', 'ok');
-    chron(s, 'Założenie firmy ' + s.name.replace(/\.$/, '') + ', ' + cityOf(s).n + '.');
+    note(s, _('Firma zarejestrowana. Powodzenia, szefie!'), 'ok');
+    chron(s, _f('Założenie firmy {0}, {1}.', s.name.replace(/\.$/, ''), cityOf(s).n));
     if (o.scen) startScen(s, o.scen);
     return s;
   }
@@ -171,8 +171,8 @@
     s.xp += v;
     while (s.level < MAXL && s.xp >= LEVELS[s.level + 1]) {
       s.level++;
-      const G = D.lvGain(s.level); note(s, 'Awans na poziom ' + s.level + '! Nowa ranga firmy: ' + D.LVNAME[s.level] + (G ? '. Na stałe: ' + G[1] : '') + '.', 'gold', { big: true });
-      chron(s, 'Awans na poziom ' + s.level + ': ' + D.LVNAME[s.level] + '.');
+      const G = D.lvGain(s.level); note(s, G ? _f('Awans na poziom {0}! Nowa ranga firmy: {1}. Na stałe: {2}.', s.level, D.LVNAME[s.level], G[1]) : _f('Awans na poziom {0}! Nowa ranga firmy: {1}.', s.level, D.LVNAME[s.level]), 'gold', { big: true });
+      chron(s, _f('Awans na poziom {0}: {1}.', s.level, D.LVNAME[s.level]));
       emit('level', { l: s.level });
       const t = Object.keys(TYPE).find((k) => TYPE[k].lvl === s.level && allowed(s, k));
       if (t || s.level <= 10) addOffer(s, t);
@@ -182,7 +182,7 @@
   // ---------- zlecenia ----------
   const RB = [0.94, 1.18], RR = [28, 68]; // ceny i renoma konkurentów w przetargach
   const usedPlots = (s) => new Set(s.offers.map((o) => o.plot));
-  const distName = (p) => (p.mega ? 'za obwodnicą' : DIST[p.d || 0].n);
+  const distName = (p) => (p.mega ? _('za obwodnicą') : DIST[p.d || 0].n);
   const isFree = (p) => (p.st === 'free' || p.st === 'ruin') && !p.land && !p.mega;
   function choosePlot(s, type) {
     const used = usedPlots(s);
@@ -236,15 +236,15 @@
     }
     s.offers.push(o);
     if (!force) s.recent = (s.recent || []).concat(type).slice(-8);
-    if (o.fan) note(s, o.client + ' wraca z nowym zleceniem: ' + T.n + '.', 'ok');
-    if (o.rush) note(s, 'Pilne zlecenie: ' + T.n + ' za ' + money(o.price) + '. Klient czeka tylko ' + Math.ceil(o.exp - s.day) + ' dni.', 'warn');
+    if (o.fan) note(s, _f('{0} wraca z nowym zleceniem: {1}.', o.client, T.n), 'ok');
+    if (o.rush) note(s, _f('Pilne zlecenie: {0} za {1}. Klient czeka tylko {2}.', T.n, money(o.price), Lang.days(Math.ceil(o.exp - s.day))), 'warn');
     emit('offer', { id: o.id });
     return o;
   }
 
   // ---------- sąsiedztwo: kto stoi obok, ten podnosi albo obniża wartość ----------
   const CAT = { panorama: 'res', finanse: 'off', szeregowiec: 'res', restauracja: 'shop', salon: 'shop', komisariat: 'pub', kosciol: 'pub', kino: 'fun', basen: 'fun', muzeum: 'fun', dom: 'res', willa: 'res', kamienica: 'res', blok: 'res', apartamentowiec: 'res', rezydencja: 'res', garaz: 'ind', hala: 'ind', stacja: 'ind', pawilon: 'shop', market: 'shop', galeria: 'shop', szkola: 'pub', przedszkole: 'pub', szpital: 'pub', remiza: 'pub', biurowiec: 'off', kampus: 'off', wiezowiec: 'off', drapacz: 'off', hotel: 'hot', parking: 'park', stadion: 'fun', arena: 'fun', wieza: 'fun', dworzec: 'trans' };
-  const CATN = { res: 'domy i bloki', shop: 'sklepy i restauracje', pub: 'szkoły, szpital, służby, kościół', ind: 'hale i stacje', off: 'biurowce', hot: 'hotele', park: 'parkingi', fun: 'kino, basen, muzeum, stadion', trans: 'dworzec' };
+  const CATN = { res: _('domy i bloki'), shop: _('sklepy i restauracje'), pub: _('szkoły, szpital, służby, kościół'), ind: _('hale i stacje'), off: _('biurowce'), hot: _('hotele'), park: _('parkingi'), fun: _('kino, basen, muzeum, stadion'), trans: _('dworzec') };
   // [premia za sąsiada, najwięcej liczonych sąsiadów]
   const SYN = {
     res: { shop: [0.07, 2], pub: [0.08, 2], park: [0.03, 1], fun: [0.05, 1], ind: [-0.08, 3] },
@@ -276,11 +276,11 @@
   }
   function perkList(s, p) {
     const k = p.pk || sitePerks(s, p), out = [];
-    for (const x in cityOf(s).work || {}) out.push([s.city === 'gorzyca' ? 'Skała' : 'Szkody górnicze', STAGE[x].n.toLowerCase() + ', o ' + Math.round((cityWork(s, x) - 1) * 100) + '% więcej pracy']);
-    if (p.prep) out.push(['Uzbrojony teren', 'wykop i fundamenty o 20% krótsze, bo sąsiedzi mają już przyłącza']);
-    if (p.matF) out.push(['Hala magazynowa w pobliżu', 'materiałów zużywa się o 5% mniej']);
-    if (k.speed) out.push(['Wspólne zaplecze', 'tempo +' + Math.round(k.speed * 100) + '%, bo obok jest Twoja druga budowa']);
-    if (k.rent < 1) out.push(['Stacja paliw w pobliżu', 'wynajem sprzętu 15% taniej']);
+    for (const x in cityOf(s).work || {}) out.push([s.city === 'gorzyca' ? _('Skała') : _('Szkody górnicze'), _f('{0}, o {1}% więcej pracy', Lang.lc(STAGE[x].n), Math.round((cityWork(s, x) - 1) * 100))]);
+    if (p.prep) out.push([_('Uzbrojony teren'), _('wykop i fundamenty o 20% krótsze, bo sąsiedzi mają już przyłącza')]);
+    if (p.matF) out.push([_('Hala magazynowa w pobliżu'), _('materiałów zużywa się o 5% mniej')]);
+    if (k.speed) out.push([_('Wspólne zaplecze'), _f('tempo +{0}%, bo obok jest Twoja druga budowa', Math.round(k.speed * 100))]);
+    if (k.rent < 1) out.push([_('Stacja paliw w pobliżu'), _('wynajem sprzętu 15% taniej')]);
     return out;
   }
   // podgląd ułatwień przed rozpoczęciem budowy na działce
@@ -314,32 +314,32 @@
 
   function sign(s, id) {
     const o = s.offers.find((x) => x.id === id);
-    if (!o || o.tender) return 'Ta oferta jest już nieaktualna.';
-    if (s.projects.length >= maxProjects(s)) return 'Masz komplet budów. Rozbuduj biuro, aby prowadzić więcej naraz.';
+    if (!o || o.tender) return _('Ta oferta jest już nieaktualna.');
+    if (s.projects.length >= maxProjects(s)) return _('Masz komplet budów. Rozbuduj biuro, aby prowadzić więcej naraz.');
     s.offers = s.offers.filter((x) => x !== o);
     const p = startProject(s, o), z = o.price * 0.2;
     p.paid = z; earn(s, z); count(s, 'umowa'); count(s, 'dz' + (s.plots[p.plot].d || 0));
-    note(s, 'Umowa podpisana: ' + TYPE[o.type].n + '. Zaliczka ' + money(z) + '.', 'ok');
+    note(s, _f('Umowa podpisana: {0}. Zaliczka {1}.', TYPE[o.type].n, money(z)), 'ok');
     return p;
   }
   function reject(s, id) { s.offers = s.offers.filter((x) => x.id !== id); }
   function negChance(s, o, pct) { return clamp(0.78 + (s.rep - 40) / 130 - pct * 5.2 - o.neg * 0.22, 0.04, 0.95); }
   function negotiate(s, id, pct) {
     const o = s.offers.find((x) => x.id === id);
-    if (!o || o.tender || o.neg >= 2) return 'Klient nie chce już rozmawiać o cenie.';
+    if (!o || o.tender || o.neg >= 2) return _('Klient nie chce już rozmawiać o cenie.');
     const c = negChance(s, o, pct);
     o.neg++;
     if (rnd(s) < c) {
       o.price = round(o.price * (1 + pct), 500);
-      note(s, 'Klient przystał na ' + money(o.price) + '.', 'ok');
+      note(s, _f('Klient przystał na {0}.', money(o.price)), 'ok');
       return true;
     }
     if (rnd(s) < 0.25 + pct * 2.5) {
       reject(s, id);
-      note(s, o.client + ': „Za drogo, idziemy do konkurencji”.', 'bad');
+      note(s, _f('{0}: „Za drogo, idziemy do konkurencji”.', o.client), 'bad');
       return false;
     }
-    note(s, 'Klient nie zgodził się na wyższą cenę.', 'warn');
+    note(s, _('Klient nie zgodził się na wyższą cenę.'), 'warn');
     return false;
   }
   // szacunek dla gracza: 240 próbnych rozstrzygnięć z typową konkurencją, bez podglądania prawdziwych ofert
@@ -354,9 +354,9 @@
   }
   function bid(s, id, amount) {
     const o = s.offers.find((x) => x.id === id);
-    if (!o || !o.tender) return 'Przetarg już zamknięty.';
+    if (!o || !o.tender) return _('Przetarg już zamknięty.');
     o.bid = round(amount, 500);
-    note(s, 'Oferta w przetargu złożona: ' + money(o.bid) + '.', 'ok');
+    note(s, _f('Oferta w przetargu złożona: {0}.', money(o.bid)), 'ok');
     return true;
   }
   function resolveTender(s, o) {
@@ -364,7 +364,7 @@
     if (!o.bid) {
       // bez Twojej oferty miasto i tak czasem wybiera wykonawcę wielkiej inwestycji
       const pl = s.plots[o.plot], w = o.riv.slice().sort((a, b) => a.b - b.b)[0];
-      if (TYPE[o.type].mega && pl && pl.st === 'free' && rnd(s) < 0.45) { startRival(s, pl, o.type, w.n); note(s, 'Przetarg (' + TYPE[o.type].n + ') wygrywa ' + w.n + '.', 'warn'); }
+      if (TYPE[o.type].mega && pl && pl.st === 'free' && rnd(s) < 0.45) { startRival(s, pl, o.type, w.n); note(s, _f('Przetarg ({0}) wygrywa {1}.', TYPE[o.type].n, w.n), 'warn'); }
       return;
     }
     const low = Math.min(o.bid, ...o.riv.map((r) => r.b));
@@ -372,14 +372,14 @@
     let best = null;
     o.riv.forEach((r) => { const sc = 70 * low / r.b + 0.3 * r.r; if (!best || sc > best.sc) best = { sc, r }; });
     if (me >= best.sc) {
-      if (s.projects.length >= maxProjects(s)) { addRep(s, -3); note(s, 'Wygrany przetarg przepadł, bo brakuje wolnej budowy w biurze.', 'bad'); return; }
+      if (s.projects.length >= maxProjects(s)) { addRep(s, -3); note(s, _('Wygrany przetarg przepadł, bo brakuje wolnej budowy w biurze.'), 'bad'); return; }
       o.price = o.bid;
       const p = startProject(s, o), z = o.price * 0.2;
       p.paid = z; earn(s, z);
-      note(s, 'Wygrany przetarg: ' + TYPE[o.type].n + ' za ' + money(o.price) + '!', 'gold', { big: true });
+      note(s, _f('Wygrany przetarg: {0} za {1}!', TYPE[o.type].n, money(o.price)), 'gold', { big: true });
       s.tenders = (s.tenders || 0) + 1; count(s, 'przetarg'); count(s, 'umowa'); count(s, 'dz' + (s.plots[p.plot].d || 0));
     } else {
-      note(s, 'Przetarg (' + TYPE[o.type].n + ') wygrywa ' + best.r.n + ' z ceną ' + money(best.r.b) + '.', 'warn');
+      note(s, _f('Przetarg ({0}) wygrywa {1} z ceną {2}.', TYPE[o.type].n, best.r.n, money(best.r.b)), 'warn');
       const pl = s.plots[o.plot];
       if (TYPE[o.type].mega && pl && pl.st === 'free') startRival(s, pl, o.type, best.r.n);
     }
@@ -406,25 +406,25 @@
   const impLeft = (s, pl) => (pl.own && pl.st === 'built' ? Object.keys(IMP).filter((k) => impFit(pl.type, k) && !(pl.imp && pl.imp[k])) : []);
   function improve(s, plotId, k) {
     const pl = s.plots[plotId];
-    if (!pl || !pl.own || pl.st !== 'built') return 'To nie Twój budynek.';
-    if (s.level < 3) return 'Ulepszenia odblokujesz na poziomie 3.';
-    if (!impLeft(s, pl).includes(k)) return 'Tego ulepszenia nie da się tu dodać.';
-    const c = impCost(s, pl, k); if (s.cash < c) return 'Brakuje pieniędzy (' + money(c) + ').';
+    if (!pl || !pl.own || pl.st !== 'built') return _('To nie Twój budynek.');
+    if (s.level < 3) return _('Ulepszenia odblokujesz na poziomie 3.');
+    if (!impLeft(s, pl).includes(k)) return _('Tego ulepszenia nie da się tu dodać.');
+    const c = impCost(s, pl, k); if (s.cash < c) return _f('Brakuje pieniędzy ({0}).', money(c));
     pay(s, c, 'other'); pl.imp = Object.assign({}, pl.imp, { [k]: 1 }); count(s, 'ulepsz');
-    note(s, IMP[k].n + ': ' + TYPE[pl.type].n + '. Czynsz wyższy o ' + Math.round(IMP[k].rent * 100) + '%.', 'ok');
+    note(s, _f('{0}: {1}. Czynsz wyższy o {2}%.', IMP[k].n, TYPE[pl.type].n, Math.round(IMP[k].rent * 100)), 'ok');
     emit('plot', { plot: plotId });
     return c;
   }
   // wszystko naraz, od najtańszych, z zapasem gotówki na bieżące wydatki
   const improveAllCost = (s) => s.plots.reduce((a, p) => a + impLeft(s, p).reduce((q, k) => q + impCost(s, p, k), 0), 0);
   function improveAll(s) {
-    if (s.level < 3) return 'Ulepszenia odblokujesz na poziomie 3.';
+    if (s.level < 3) return _('Ulepszenia odblokujesz na poziomie 3.');
     const L = []; s.plots.forEach((p) => impLeft(s, p).forEach((k) => L.push({ p, k, c: impCost(s, p, k) })));
-    if (!L.length) return 'Wszystkie budynki są już ulepszone.';
+    if (!L.length) return _('Wszystkie budynki są już ulepszone.');
     L.sort((a, b) => a.c - b.c); let n = 0, sum = 0;
     for (const x of L) { if (s.cash - x.c < 50000) break; pay(s, x.c, 'other'); x.p.imp = Object.assign({}, x.p.imp, { [x.k]: 1 }); n++; sum += x.c; }
-    if (!n) return 'Brakuje pieniędzy na najtańsze ulepszenie.';
-    count(s, 'ulepsz', n); note(s, 'Dodane ulepszenia: ' + n + ', koszt ' + money(sum) + '.', 'gold');
+    if (!n) return _('Brakuje pieniędzy na najtańsze ulepszenie.');
+    count(s, 'ulepsz', n); note(s, _f('Dodane ulepszenia: {0}, koszt {1}.', n, money(sum)), 'gold');
     return n;
   }
   const ownValue = (s, pl) => round(basePrice(pl.type) * impSum(pl, 'cost') * 0.8 + cityVal(s, pl.type) * (basePrice(pl.type) * 1.12 * (pl.q / 78) * s.market * (0.85 + locOf(s, pl) * 0.17) + 60000 * locOf(s, pl)) * hood(s, pl, pl.type).f, 1000);
@@ -432,12 +432,12 @@
   const renoCost = (s, pl) => round(ownValue(s, pl) * 0.07 + 5000, 1000);
   function renovate(s, plotId) {
     const pl = s.plots[plotId];
-    if (!pl || !pl.own || pl.st !== 'built') return 'To nie Twój budynek.';
-    if (pl.q >= 96) return 'Budynek jest w świetnym stanie.';
+    if (!pl || !pl.own || pl.st !== 'built') return _('To nie Twój budynek.');
+    if (pl.q >= 96) return _('Budynek jest w świetnym stanie.');
     const c = renoCost(s, pl);
-    if (s.cash < c) return 'Brakuje pieniędzy na remont (' + money(c) + ').';
+    if (s.cash < c) return _f('Brakuje pieniędzy na remont ({0}).', money(c));
     pay(s, c, 'other'); pl.q = Math.min(98, pl.q + 12); s.renos = (s.renos || 0) + 1; count(s, 'remont');
-    note(s, 'Remont: ' + TYPE[pl.type].n + '. Jakość ' + Math.round(pl.q) + '/100, wyższy czynsz i wartość.', 'ok');
+    note(s, _f('Remont: {0}. Jakość {1}/100, wyższy czynsz i wartość.', TYPE[pl.type].n, Math.round(pl.q)), 'ok');
     emit('plot', { plot: plotId });
     return c;
   }
@@ -447,57 +447,57 @@
 
   function buyLand(s, plotId) {
     const pl = s.plots[plotId];
-    if (!pl || !isFree(pl)) return 'Ta działka nie jest na sprzedaż.';
-    if (s.level < 2) return 'Grunty kupisz od poziomu 2.';
+    if (!pl || !isFree(pl)) return _('Ta działka nie jest na sprzedaż.');
+    if (s.level < 2) return _('Grunty kupisz od poziomu 2.');
     const c = landPrice(s, pl);
-    if (s.cash < c) return 'Brakuje pieniędzy na działkę (' + money(c) + ').';
+    if (s.cash < c) return _f('Brakuje pieniędzy na działkę ({0}).', money(c));
     if (contest(s, pl, '')) return { auction: true };
     pay(s, c, 'other'); pl.land = true; pl.paid = c; s.landDone = true; count(s, 'grunt');
     s.offers = s.offers.filter((o) => o.plot !== plotId);
-    note(s, 'Kupiono działkę ' + (plotId + 1) + ' (' + DIST[pl.d || 0].n + ') za ' + money(c) + '.', 'ok');
+    note(s, _f('Kupiono działkę {0} ({1}) za {2}.', plotId + 1, DIST[pl.d || 0].n, money(c)), 'ok');
     emit('plot', { plot: plotId });
     return c;
   }
   function sellLand(s, plotId) {
     const pl = s.plots[plotId];
-    if (!pl || !pl.land || pl.st === 'site') return 'To nie Twoja działka.';
+    if (!pl || !pl.land || pl.st === 'site') return _('To nie Twoja działka.');
     const v = landValue(s, pl);
     earn(s, v); pl.land = false;
-    note(s, 'Sprzedano działkę ' + (plotId + 1) + ' za ' + money(v) + (pl.paid ? ' (kupiona za ' + money(pl.paid) + ')' : '') + '.', 'ok');
+    note(s, pl.paid ? _f('Sprzedano działkę {0} za {1} (kupiona za {2}).', plotId + 1, money(v), money(pl.paid)) : _f('Sprzedano działkę {0} za {1}.', plotId + 1, money(v)), 'ok');
     emit('plot', { plot: plotId });
     return v;
   }
   function canBuild(s, pl) {
-    if (!pl) return 'Nie ma takiej działki.';
-    if (pl.st === 'site' || pl.st === 'rival') return 'Tu już trwa budowa.';
-    if (pl.st === 'built' && !pl.own && s.level < 3) return 'Wykup cudzych budynków odblokujesz na poziomie 3.';
+    if (!pl) return _('Nie ma takiej działki.');
+    if (pl.st === 'site' || pl.st === 'rival') return _('Tu już trwa budowa.');
+    if (pl.st === 'built' && !pl.own && s.level < 3) return _('Wykup cudzych budynków odblokujesz na poziomie 3.');
     return '';
   }
   function buildOwn(s, plotId, type) {
     const pl = s.plots[plotId], T = TYPE[type];
     const no = canBuild(s, pl); if (no) return no;
-    if (s.level < 2) return 'Własne inwestycje odblokujesz na poziomie 2.';
-    if (s.projects.length >= maxProjects(s)) return 'Masz komplet budów. Rozbuduj biuro.';
-    if (!T || T.tender || T.lvl > s.level) return 'Tego budynku nie możesz jeszcze postawić.';
-    if (!allowed(s, type)) return 'W tym scenariuszu budujesz tylko: ' + s.rules.types.map((k) => TYPE[k].n.toLowerCase()).join(', ') + '.';
+    if (s.level < 2) return _('Własne inwestycje odblokujesz na poziomie 2.');
+    if (s.projects.length >= maxProjects(s)) return _('Masz komplet budów. Rozbuduj biuro.');
+    if (!T || T.tender || T.lvl > s.level) return _('Tego budynku nie możesz jeszcze postawić.');
+    if (!allowed(s, type)) return _f('W tym scenariuszu budujesz tylko: {0}.', s.rules.types.map((k) => Lang.lc(TYPE[k].n)).join(', '));
     const c = plotPrice(s, pl), was = pl.st === 'built' ? (pl.own ? 'own' : 'buy') : pl.land ? 'land' : 'new';
-    if (s.cash < c) return 'Brakuje pieniędzy na ' + (was === 'buy' ? 'wykup' : 'działkę') + ' (' + money(c) + ').';
+    if (s.cash < c) return was === 'buy' ? _f('Brakuje pieniędzy na wykup ({0}).', money(c)) : _f('Brakuje pieniędzy na działkę ({0}).', money(c));
     if (was === 'new' && contest(s, pl, type)) return { auction: true };
     s.offers = s.offers.filter((o) => o.plot !== plotId);
     count(s, 'wlasna'); count(s, 'dz' + (pl.d || 0)); if (hood(s, pl, type).f >= 1.08) count(s, 'sasiad');
     if (c) pay(s, c, 'other');
     const e = estimate(type), land = c || pl.paid || 0;
     pl.land = false; pl.own = false;
-    const p = startProject(s, { type, vr: ri(s, 1, 99999), plot: plotId, client: 'Inwestycja własna', price: 0, days: Math.round(e.days * 1.6), own: true, land });
-    note(s, (was === 'buy' ? 'Budynek wykupiony do rozbiórki' : was === 'own' ? 'Stary budynek idzie do rozbiórki' : was === 'land' ? 'Na Twojej działce' : 'Działka kupiona') + '. Rusza własna inwestycja: ' + T.n + '.', 'ok');
+    const p = startProject(s, { type, vr: ri(s, 1, 99999), plot: plotId, client: _('Inwestycja własna'), price: 0, days: Math.round(e.days * 1.6), own: true, land });
+    note(s, _f('{0}. Rusza własna inwestycja: {1}.', was === 'buy' ? _('Budynek wykupiony do rozbiórki') : was === 'own' ? _('Stary budynek idzie do rozbiórki') : was === 'land' ? _('Na Twojej działce') : _('Działka kupiona'), T.n), 'ok');
     return p;
   }
   function sellOwn(s, plotId) {
     const pl = s.plots[plotId];
-    if (!pl.own) return 'To nie Twój budynek.';
+    if (!pl.own) return _('To nie Twój budynek.');
     const v = ownValue(s, pl);
     earn(s, v); pl.own = false;
-    note(s, 'Sprzedano: ' + TYPE[pl.type].n + ' za ' + money(v) + '.', 'gold');
+    note(s, _f('Sprzedano: {0} za {1}.', TYPE[pl.type].n, money(v)), 'gold');
     return v;
   }
 
@@ -506,16 +506,16 @@
   const population = (s) => 2600 + s.plots.reduce((a, p) => a + (p.st === 'built' ? POP[p.type] || 0 : 0), 0);
   function openDistrict(s, d, paid) {
     const D = DIST[d];
-    if (!D || d !== s.distOpen) return 'Najpierw musi powstać poprzednia dzielnica.';
+    if (!D || d !== s.distOpen) return _('Najpierw musi powstać poprzednia dzielnica.');
     s.dist[d] = { open: Math.floor(s.day), paid: !!paid };
     s.distOpen = d + 1; s.distDay = s.day + 25;
     const ids = [];
     if (d >= RING) addMegaPlots(s);
     LAYOUT.forEach((L, i) => { if (L.d === d) { s.plots[i] = { id: i, st: 'free', loc: round(rr(s, D.loc[0], D.loc[1]), 0.05), pid: 0, d }; ids.push(i); } });
     for (let k = 0; k < D.ruins; k++) { const p = s.plots[pick(s, ids)]; p.st = 'ruin'; p.vr = ri(s, 1, 9999); }
-    note(s, 'Miasto rośnie! Rada miasta otworzyła nową dzielnicę: ' + D.n + '. ' + ids.length + ' nowych działek.', 'gold', { big: true });
+    note(s, _f('Miasto rośnie! Rada miasta otworzyła nową dzielnicę: {0}. {1}.', D.n, ids.length + ' ' + Lang.plural(ids.length, ['nowa działka', 'nowe działki', 'nowych działek'], ['new plot', 'new plots'], ['neues Grundstück', 'neue Grundstücke'])), 'gold', { big: true }); // i18n-skip odmiana
     emit('district', { d });
-    chron(s, 'Otwarto dzielnicę ' + D.n + '.');
+    chron(s, _f('Otwarto dzielnicę {0}.', D.n));
     if (s.distOpen >= RING) addMegaPlots(s);
     return true;
   }
@@ -531,14 +531,14 @@
     const used = usedPlots(s), L = s.plots.filter((p) => p.st === 'built' && !p.own && !p.mega && !used.has(p.id) && s.day - (p.day || 0) > 45 && TYPE[p.type].lvl <= Math.max(3, s.level - 3)).sort((a, b) => TYPE[a.type].lvl - TYPE[b.type].lvl || (a.day || 0) - (b.day || 0));
     const p = L[Math.floor(rnd(s) * Math.min(5, L.length))]; if (!p) return;
     const was = TYPE[p.type].n; Object.assign(p, { st: 'ruin', type: null, vr: ri(s, 1, 9999), own: false, firm: '', byMe: false, imp: null, loc: round(Math.min(2.4, p.loc + 0.1), 0.05) });
-    note(s, 'Miasto wyburza stary budynek: ' + was + ', ' + distName(p) + '. Działka ' + (p.id + 1) + ' jest wolna, a nowy plan pozwala budować wyżej.', 'gold'); emit('plot', { plot: p.id });
+    note(s, _f('Miasto wyburza stary budynek: {0}, {1}. Działka {2} jest wolna, a nowy plan pozwala budować wyżej.', was, distName(p), p.id + 1), 'gold'); emit('plot', { plot: p.id });
   }
   const zoneCost = (s) => { const D = DIST[s.distOpen]; return D ? D.cost : 0; };
   function zone(s) {
     const D = DIST[s.distOpen];
-    if (!D) return 'Wszystkie dzielnice są już otwarte.';
-    if (s.level < Math.max(2, D.lvl - 1)) return 'Rada miasta porozmawia o tym od poziomu ' + Math.max(2, D.lvl - 1) + '.';
-    if (s.cash < D.cost) return 'Brakuje pieniędzy (' + money(D.cost) + ').';
+    if (!D) return _('Wszystkie dzielnice są już otwarte.');
+    if (s.level < Math.max(2, D.lvl - 1)) return _f('Rada miasta porozmawia o tym od poziomu {0}.', Math.max(2, D.lvl - 1));
+    if (s.cash < D.cost) return _f('Brakuje pieniędzy ({0}).', money(D.cost));
     pay(s, D.cost, 'other'); addRep(s, 3);
     return openDistrict(s, s.distOpen, true);
   }
@@ -579,7 +579,7 @@
         s.rivals = s.rivals.filter((x) => x !== r);
         Object.assign(pl, { st: 'built', type: r.type, vr: r.vr, q: ri(s, 56, 84), day: Math.floor(s.day), own: false, firm: r.firm, rid: 0, byMe: false, imp: null });
         if (s.nem && s.nem.bet && s.nem.bet.rid === r.id) endBet(s, false, true);
-        note(s, r.firm + ' oddała: ' + TYPE[r.type].n + ' (' + distName(pl) + ').', TYPE[r.type].mega ? 'warn' : '');
+        note(s, _f('{0} oddała: {1} ({2}).', r.firm, TYPE[r.type].n, distName(pl)), TYPE[r.type].mega ? 'warn' : '');
       }
     }
   }
@@ -589,7 +589,7 @@
   function addMegaPlots(s) {
     if (s.distOpen < RING || s.plots.some((p) => p.mega)) return;
     LAYOUT.forEach((L, i) => { if (L.mega && !s.plots[i]) s.plots[i] = { id: i, st: 'free', loc: 1.1, pid: 0, d: L.d, mega: L.mega }; });
-    note(s, 'Rada miasta wyznaczyła tereny pod wielkie inwestycje za obwodnicą: stadion, dworzec, wieżę widokową i halę widowiskową.', 'gold', { big: true });
+    note(s, _('Rada miasta wyznaczyła tereny pod wielkie inwestycje za obwodnicą: stadion, dworzec, wieżę widokową i halę widowiskową.'), 'gold', { big: true });
     emit('mega', {});
   }
   function megaOffers(s) {
@@ -597,14 +597,14 @@
       if (!p.mega || p.st !== 'free') return;
       const T = TYPE[p.mega];
       if (!T.tender || s.level < T.lvl || !allowed(s, p.mega) || s.offers.some((o) => o.plot === p.id)) return;
-      if (rnd(s) < 0.05) { const o = addOffer(s, p.mega, p); if (o) note(s, 'Miasto ogłasza przetarg: ' + T.n + '. Budżet ' + money(o.base) + '.', 'gold'); }
+      if (rnd(s) < 0.05) { const o = addOffer(s, p.mega, p); if (o) note(s, _f('Miasto ogłasza przetarg: {0}. Budżet {1}.', T.n, money(o.base)), 'gold'); }
     });
   }
 
   // ---------- konkurencja, ranking i przejęcia ----------
   const allFirms = (s) => root.FD.RIVALS.concat(s.newf || []);
   const activeFirms = (s) => allFirms(s).filter((f) => !(s.bought || []).includes(f));
-  const rivalName = (s) => { const a = activeFirms(s); return a.length ? pick(s, a) : pick(s, ['Konsorcjum Północ', 'Budex Holding', 'Euro-Bud']); };
+  const rivalName = (s) => { const a = activeFirms(s); return a.length ? pick(s, a) : pick(s, ['Konsorcjum Północ', 'Budex Holding', 'Euro-Bud']); }; // i18n-skip nazwy firm
   const progOf = (r) => r.stages.reduce((a, x) => a + x.work * x.done, 0) / r.stages.reduce((a, x) => a + x.work, 0);
   function firmValue(s, f) {
     const b = s.plots.filter((p) => p.firm === f && p.st === 'built' && !p.own), r = s.rivals.filter((x) => x.firm === f);
@@ -624,10 +624,10 @@
     return r.sort((a, b) => b.v - a.v);
   }
   function buyFirm(s, f) {
-    if (s.level < 4) return 'Przejęcia odblokujesz na poziomie 4.';
-    if (!activeFirms(s).includes(f)) return 'Ta firma już należy do Ciebie.';
+    if (s.level < 4) return _('Przejęcia odblokujesz na poziomie 4.');
+    if (!activeFirms(s).includes(f)) return _('Ta firma już należy do Ciebie.');
     const c = firmValue(s, f);
-    if (s.cash < c) return 'Brakuje pieniędzy (' + money(c) + ').';
+    if (s.cash < c) return _f('Brakuje pieniędzy ({0}).', money(c));
     pay(s, c, 'other');
     s.bought = (s.bought || []).concat(f);
     const a = firmAssets(s, f);
@@ -636,16 +636,16 @@
       const T = TYPE[r.type], pl = s.plots[r.plot];
       const stages = r.stages.map((x) => ({ k: x.k, work: x.work, done: x.done, mat: x.k === 'rozb' ? {} : Object.assign({}, T.mat[x.k]) }));
       const dn = stages.reduce((q, x) => q + x.work * x.done, 0);
-      const p = { id: s.nid++, type: r.type, vr: r.vr, plot: r.plot, client: 'Inwestycja własna (po przejęciu ' + f + ')', price: 0, paid: 0, start: s.day, deadline: s.day + 999, stages, prio: 1, pause: false, halt: 0, own: true, q: 70 * dn, qw: dn, block: '', cost: { mat: 0, lab: 0, rent: 0, other: 0 }, rented: [], old: r.old };
+      const p = { id: s.nid++, type: r.type, vr: r.vr, plot: r.plot, client: _f('Inwestycja własna (po przejęciu {0})', f), price: 0, paid: 0, start: s.day, deadline: s.day + 999, stages, prio: 1, pause: false, halt: 0, own: true, q: 70 * dn, qw: dn, block: '', cost: { mat: 0, lab: 0, rent: 0, other: 0 }, rented: [], old: r.old };
       pl.st = 'site'; pl.pid = p.id; pl.rid = 0; s.projects.push(p);
       emit('site', { id: p.id });
     });
     s.rivals = s.rivals.filter((r) => r.firm !== f);
     s.workers.forEach((w) => { w.morale = clamp(w.morale + 6, 0, 100); });
     addRep(s, 2); dispatch(s);
-    chron(s, 'Przejęcie firmy ' + f + '.');
-    if (s.nem && s.nem.f === f) { const B = boss(s); s.nem = null; s.nemDay = s.day + 40; note(s, B.n + ' oddaje klucze do biura i obiecuje, że jeszcze się spotkacie.', 'gold'); }
-    note(s, 'Przejęto firmę ' + f + ' za ' + money(c) + '. Jej budynki (' + a.b.length + ') i budowy (' + a.r.length + ') są teraz Twoje.', 'gold', { big: true });
+    chron(s, _f('Przejęcie firmy {0}.', f));
+    if (s.nem && s.nem.f === f) { const B = boss(s); s.nem = null; s.nemDay = s.day + 40; note(s, _f('{0} oddaje klucze do biura i obiecuje, że jeszcze się spotkacie.', B.n), 'gold'); }
+    note(s, _f('Przejęto firmę {0} za {1}. Jej budynki ({2}) i budowy ({3}) są teraz Twoje.', f, money(c), a.b.length, a.r.length), 'gold', { big: true });
     emit('firm', { f });
     return true;
   }
@@ -654,37 +654,37 @@
   function chron(s, m) { if (!s.chron) s.chron = []; s.chron.unshift({ d: Math.floor(s.day), m }); if (s.chron.length > 120) s.chron.pop(); }
   const NORMAL = Object.keys(TYPE).filter((k) => !TYPE[k].mega);
   const BADGES = [
-    { id: 'cegla', n: 'Pierwsza cegła', d: 'Oddaj pierwszy budynek', c: (s) => s.done >= 1 },
-    { id: 'dziesiec', n: 'Dziesiątka', d: 'Oddaj 10 budynków', c: (s) => s.done >= 10 },
-    { id: 'piecdziesiat', n: 'Pół setki', d: 'Oddaj 50 budynków', c: (s) => s.done >= 50 },
-    { id: 'jakosc', n: 'Mistrz jakości', d: 'Oddaj budynek z jakością 92 lub więcej', c: (s) => (s.bestQ || 0) >= 92 },
-    { id: 'zegarek', n: 'Szwajcarski zegarek', d: '10 zleceń z rzędu w terminie', c: (s) => (s.onTime || 0) >= 10 },
-    { id: 'klienci', n: 'Polecamy się', d: 'Miej 5 stałych klientów', c: (s) => (s.fans || []).length >= 5 },
-    { id: 'rodzina', n: 'Duża rodzina', d: 'Zatrudniaj 30 osób', c: (s) => s.workers.length >= 30 },
-    { id: 'flota', n: 'Własna flota', d: 'Miej 8 maszyn', c: (s) => s.mach.length >= 8 },
-    { id: 'kamienicznik', n: 'Kamienicznik', d: 'Miej 5 budynków na wynajem', c: (s) => s.plots.filter((p) => p.own && p.st === 'built').length >= 5 },
-    { id: 'baron', n: 'Baron ziemski', d: 'Miej naraz 4 działki na zapas', c: (s) => s.plots.filter((p) => p.land).length >= 4 },
-    { id: 'remont', n: 'Złota rączka', d: 'Wyremontuj 3 budynki', c: (s) => (s.renos || 0) >= 3 },
-    { id: 'przetargi', n: 'Pogromca przetargów', d: 'Wygraj 5 przetargów', c: (s) => (s.tenders || 0) >= 5 },
-    { id: 'zima', n: 'Zimowa ekipa', d: 'Oddaj budynek zimą', c: (s) => !!s.winter },
-    { id: 'milion', n: 'Milioner', d: 'Miej milion złotych na koncie', c: (s) => s.cash >= 1e6 },
-    { id: 'paleta', n: 'Pełna paleta', d: 'Postaw każdy rodzaj zwykłego budynku', c: (s) => NORMAL.every((k) => s.built[k]) },
-    { id: 'sasiad', n: 'Dobry sąsiad', d: 'Miej budynek z premią za sąsiedztwo +25%', c: (s) => s.plots.some((p) => p.own && p.st === 'built' && hood(s, p, p.type).f >= 1.25) },
-    { id: 'ikona', n: 'Ikona miasta', d: 'Postaw wielką inwestycję', c: (s) => s.plots.some((p) => p.mega && p.st === 'built' && p.byMe) },
+    { id: 'cegla', n: _('Pierwsza cegła'), d: _('Oddaj pierwszy budynek'), c: (s) => s.done >= 1 },
+    { id: 'dziesiec', n: _('Dziesiątka'), d: _('Oddaj 10 budynków'), c: (s) => s.done >= 10 },
+    { id: 'piecdziesiat', n: _('Pół setki'), d: _('Oddaj 50 budynków'), c: (s) => s.done >= 50 },
+    { id: 'jakosc', n: _('Mistrz jakości'), d: _('Oddaj budynek z jakością 92 lub więcej'), c: (s) => (s.bestQ || 0) >= 92 },
+    { id: 'zegarek', n: _('Szwajcarski zegarek'), d: _('10 zleceń z rzędu w terminie'), c: (s) => (s.onTime || 0) >= 10 },
+    { id: 'klienci', n: _('Polecamy się'), d: _('Miej 5 stałych klientów'), c: (s) => (s.fans || []).length >= 5 },
+    { id: 'rodzina', n: _('Duża rodzina'), d: _('Zatrudniaj 30 osób'), c: (s) => s.workers.length >= 30 },
+    { id: 'flota', n: _('Własna flota'), d: _('Miej 8 maszyn'), c: (s) => s.mach.length >= 8 },
+    { id: 'kamienicznik', n: _('Kamienicznik'), d: _('Miej 5 budynków na wynajem'), c: (s) => s.plots.filter((p) => p.own && p.st === 'built').length >= 5 },
+    { id: 'baron', n: _('Baron ziemski'), d: _('Miej naraz 4 działki na zapas'), c: (s) => s.plots.filter((p) => p.land).length >= 4 },
+    { id: 'remont', n: _('Złota rączka'), d: _('Wyremontuj 3 budynki'), c: (s) => (s.renos || 0) >= 3 },
+    { id: 'przetargi', n: _('Pogromca przetargów'), d: _('Wygraj 5 przetargów'), c: (s) => (s.tenders || 0) >= 5 },
+    { id: 'zima', n: _('Zimowa ekipa'), d: _('Oddaj budynek zimą'), c: (s) => !!s.winter },
+    { id: 'milion', n: _('Milioner'), d: _('Miej milion złotych na koncie'), c: (s) => s.cash >= 1e6 },
+    { id: 'paleta', n: _('Pełna paleta'), d: _('Postaw każdy rodzaj zwykłego budynku'), c: (s) => NORMAL.every((k) => s.built[k]) },
+    { id: 'sasiad', n: _('Dobry sąsiad'), d: _('Miej budynek z premią za sąsiedztwo +25%'), c: (s) => s.plots.some((p) => p.own && p.st === 'built' && hood(s, p, p.type).f >= 1.25) },
+    { id: 'ikona', n: _('Ikona miasta'), d: _('Postaw wielką inwestycję'), c: (s) => s.plots.some((p) => p.mega && p.st === 'built' && p.byMe) },
   ];
   BADGES.push(
-    { id: 'komplet', n: 'Pracowity miesiąc', d: 'Zalicz trzy wyzwania w jednym miesiącu', c: (s) => (s.cnt.komplet || 0) >= 1 },
-    { id: 'brygada', n: 'Mistrz i uczeń', d: 'Miej brygadzistę na 5. poziomie', c: (s) => s.fore.some((f) => f.lvl >= 5) },
-    { id: 'ulepszenia', n: 'Nowoczesny gospodarz', d: 'Dodaj 10 ulepszeń do budynków', c: (s) => (s.cnt.ulepsz || 0) >= 10 },
-    { id: 'zaklady', n: 'Kto pierwszy, ten lepszy', d: 'Wygraj 3 zakłady z rywalem', c: (s) => (s.cnt.zaklad || 0) >= 3 },
-    { id: 'przeprowadzka', n: 'Nowe horyzonty', d: 'Załóż firmę w kolejnym mieście', c: (s) => s.legacy.length > 0 },
+    { id: 'komplet', n: _('Pracowity miesiąc'), d: _('Zalicz trzy wyzwania w jednym miesiącu'), c: (s) => (s.cnt.komplet || 0) >= 1 },
+    { id: 'brygada', n: _('Mistrz i uczeń'), d: _('Miej brygadzistę na 5. poziomie'), c: (s) => s.fore.some((f) => f.lvl >= 5) },
+    { id: 'ulepszenia', n: _('Nowoczesny gospodarz'), d: _('Dodaj 10 ulepszeń do budynków'), c: (s) => (s.cnt.ulepsz || 0) >= 10 },
+    { id: 'zaklady', n: _('Kto pierwszy, ten lepszy'), d: _('Wygraj 3 zakłady z rywalem'), c: (s) => (s.cnt.zaklad || 0) >= 3 },
+    { id: 'przeprowadzka', n: _('Nowe horyzonty'), d: _('Załóż firmę w kolejnym mieście'), c: (s) => s.legacy.length > 0 },
   );
   function checkBadges(s) {
     if (!s.badges) s.badges = {};
     BADGES.forEach((b) => {
       if (s.badges[b.id] !== undefined || !b.c(s)) return;
-      s.badges[b.id] = Math.floor(s.day); addRep(s, 1); chron(s, 'Odznaka: ' + b.n + '.');
-      note(s, 'Nowa odznaka: ' + b.n + '!', 'gold'); emit('badge', { id: b.id });
+      s.badges[b.id] = Math.floor(s.day); addRep(s, 1); chron(s, _f('Odznaka: {0}.', b.n));
+      note(s, _f('Nowa odznaka: {0}!', b.n), 'gold'); emit('badge', { id: b.id });
     });
   }
 
@@ -714,7 +714,7 @@
   function autoService(s) {
     if (!s.auto.serw) return;
     let done = 0; // awarie zaczynają się poniżej 45, więc serwis musi być wcześniej; zepsutą maszynę naprawia od ręki, tak jak zrobiłby to gracz
-    s.mach.forEach((m) => { const br = m.rep > s.day; if (m.cond >= 55 && !br) return; const c = serviceCost(s, m); if (s.cash < c * 2 + 5000) return; pay(s, c, 'other'); m.cond = 100; m.rep = 0; done++; note(s, 'Mechanik ' + (br ? 'naprawił po awarii: ' : 'wyserwisował: ') + MACH[m.k].n + ' za ' + money(c) + '.', ''); });
+    s.mach.forEach((m) => { const br = m.rep > s.day; if (m.cond >= 55 && !br) return; const c = serviceCost(s, m); if (s.cash < c * 2 + 5000) return; pay(s, c, 'other'); m.cond = 100; m.rep = 0; done++; note(s, br ? _f('Mechanik naprawił po awarii: {0} za {1}.', MACH[m.k].n, money(c)) : _f('Mechanik wyserwisował: {0} za {1}.', MACH[m.k].n, money(c)), ''); });
     if (done) allocMach(s);
   }
 
@@ -728,24 +728,24 @@
     for (let i = 0; i < crew; i++) { if (s.workers.length >= maxWorkers(s)) break; s.workers.push(makeWorker(s, TK[i % TK.length], 2 + rnd(s) * 1.5)); }
   }
   const SCEN = [
-    { id: 'dlug', n: 'Na kredycie', d: 'Firma po ojcu: 500 tys. zł długu w banku i pusta kasa. Spłać kredyt i odłóż milion.', days: 730, star: [400, 560],
-      goal: 'Spłać cały kredyt i miej 1 mln zł na koncie',
+    { id: 'dlug', n: _('Na kredycie'), d: _('Firma po ojcu: 500 tys. zł długu w banku i pusta kasa. Spłać kredyt i odłóż milion.'), days: 730, star: [400, 560],
+      goal: _('Spłać cały kredyt i miej 1 mln zł na koncie'),
       setup: (s) => { s.loan = 500000; s.cash = 100000; },
       prog: (s) => (s.loan > 0 ? 0.5 * (1 - s.loan / 500000) : 0.5 + 0.5 * clamp(s.cash / 1e6, 0, 1)), c: (s) => s.loan <= 0 && s.cash >= 1e6 },
-    { id: 'domy', n: 'Tylko domy', d: 'Specjalizujesz się w domach. Bez kredytu, tylko garaże, domy i wille. Zbuduj osiedle na wynajem.', days: 1100, star: [650, 880],
-      goal: 'Miej 6 domów lub willi na wynajem',
+    { id: 'domy', n: _('Tylko domy'), d: _('Specjalizujesz się w domach. Bez kredytu, tylko garaże, domy i wille. Zbuduj osiedle na wynajem.'), days: 1100, star: [650, 880],
+      goal: _('Miej 6 domów lub willi na wynajem'),
       setup: (s) => { s.rules = { types: ['garaz', 'dom', 'willa'], noLoan: true }; },
       prog: (s) => ownCount(s, ['dom', 'willa']) / 6, c: (s) => ownCount(s, ['dom', 'willa']) >= 6 },
-    { id: 'powodz', n: 'Po powodzi', d: 'Rzeka zalała Nadrzecze i zostały same ruiny. Miasto liczy na Twoją firmę.', days: 900, star: [520, 720],
-      goal: 'Postaw 8 budynków w Nadrzeczu',
+    { id: 'powodz', n: _('Po powodzi'), d: _('Rzeka zalała Nadrzecze i zostały same ruiny. Miasto liczy na Twoją firmę.'), days: 900, star: [520, 720],
+      goal: _('Postaw 8 budynków w Nadrzeczu'),
       setup: (s) => { s.upg.socjal = 1; boost(s, 3, 1200000, 8); s.rep = 50; s.rules = { focus: 4 }; for (let n = 1; n <= 4; n++) openDistrict(s, n, false); s.plots.forEach((p) => { if (p.d === 4) { p.st = 'ruin'; p.vr = ri(s, 1, 9999); } }); s.offers = []; for (let i = 0; i < 3; i++) addOffer(s, pick(s, ['dom', 'willa', 'kamienica'])); },
       prog: (s) => myIn(s, 4) / 8, c: (s) => myIn(s, 4) >= 8 },
-    { id: 'stadion', n: 'Wyścig o stadion', d: 'Miasto ogłasza przetarg na stadion. Konkurencja jest silna. Wygraj go i oddaj obiekt.', days: 700, star: [450, 580],
-      goal: 'Zbuduj Stadion Miejski',
+    { id: 'stadion', n: _('Wyścig o stadion'), d: _('Miasto ogłasza przetarg na stadion. Konkurencja jest silna. Wygraj go i oddaj obiekt.'), days: 700, star: [450, 580],
+      goal: _('Zbuduj Stadion Miejski'),
       setup: (s) => { s.upg.biuro = 3; s.upg.socjal = 3; boost(s, 5, 12e6, 30); s.rep = 55; for (let n = 1; n < RING; n++) openDistrict(s, n, false); ['koparka', 'pompa', 'zuraw'].forEach((k) => s.mach.push({ id: s.nid++, k, cond: 100, site: 0, rep: 0 })); s.offers = []; const pl = s.plots.find((p) => p.mega === 'stadion'); addOffer(s, 'stadion', pl); },
       prog: (s) => megaProg(s, 'stadion'), c: (s) => megaProg(s, 'stadion') >= 1 },
-    { id: 'zero', n: 'Od zera', d: 'Dwóch ludzi, 80 tys. zł i zła sława po poprzednim właścicielu. Dojdź do rangi generalnego wykonawcy.', days: 1100, star: [560, 800],
-      goal: 'Awansuj na poziom 4',
+    { id: 'zero', n: _('Od zera'), d: _('Dwóch ludzi, 80 tys. zł i zła sława po poprzednim właścicielu. Dojdź do rangi generalnego wykonawcy.'), days: 1100, star: [560, 800],
+      goal: _('Awansuj na poziom 4'),
       setup: (s) => { s.cash = 80000; s.rep = 15; s.workers = s.workers.slice(0, 2); },
       prog: (s) => clamp(s.xp / LEVELS[4], 0, 1), c: (s) => s.level >= 4 },
   ];
@@ -755,17 +755,17 @@
     s.scen = { id, start: Math.floor(s.day), days: S.days, end: '' };
     s.gdone = GOALS.map((g) => g.id); s.goal = s.gdone.length;
     s.hist = [{ d: 0, c: s.cash }];
-    chron(s, 'Scenariusz: ' + S.n + '.');
+    chron(s, _f('Scenariusz: {0}.', S.n));
   }
   function checkScen(s) {
     const sc = s.scen; if (!sc || sc.end) return;
     const S = SCEN.find((x) => x.id === sc.id), used = Math.floor(s.day) - sc.start;
     if (S.c(s)) {
       sc.end = 'win'; sc.used = used; sc.stars = used <= S.star[0] ? 3 : used <= S.star[1] ? 2 : 1;
-      chron(s, 'Scenariusz zaliczony: ' + S.n + ', gwiazdki ' + sc.stars + '.');
+      chron(s, _f('Scenariusz zaliczony: {0}, gwiazdki {1}.', S.n, sc.stars));
       emit('scen', { win: true, stars: sc.stars, used });
     } else if (used > S.days) {
-      sc.end = 'lose'; chron(s, 'Scenariusz nieudany: ' + S.n + '.'); emit('scen', { win: false });
+      sc.end = 'lose'; chron(s, _f('Scenariusz nieudany: {0}.', S.n)); emit('scen', { win: false });
     }
   }
   const scenView = (s) => { const sc = s.scen; if (!sc) return null; const S = SCEN.find((x) => x.id === sc.id); return { S, sc, p: clamp(S.prog(s), 0, 1), left: Math.max(0, S.days - (Math.floor(s.day) - sc.start)) }; };
@@ -784,16 +784,16 @@
   }
   function hireFore(s, id) {
     const i = s.fcand.findIndex((x) => x.id === id);
-    if (i < 0) return 'Ta osoba znalazła już inną pracę.';
-    if (s.fore.length >= maxFore(s)) return maxFore(s) ? 'Masz komplet brygadzistów. Kolejne miejsce dostaniesz co dwa poziomy firmy.' : 'Brygadzistów zatrudnisz od poziomu 2.';
+    if (i < 0) return _('Ta osoba znalazła już inną pracę.');
+    if (s.fore.length >= maxFore(s)) return maxFore(s) ? _('Masz komplet brygadzistów. Kolejne miejsce dostaniesz co dwa poziomy firmy.') : _('Brygadzistów zatrudnisz od poziomu 2.');
     const f = s.fcand.splice(i, 1)[0]; s.fore.push(f); dispatch(s);
-    note(s, 'Nowe nazwisko w firmie: ' + f.n + ', ' + TRAIT[f.tr].n.toLowerCase() + '.', 'ok');
+    note(s, _f('Nowe nazwisko w firmie: {0}, {1}.', f.n, Lang.lc(TRAIT[f.tr].n)), 'ok');
     return f;
   }
   function fireFore(s, id) {
     const f = s.fore.find((x) => x.id === id); if (!f) return;
     pay(s, f.wage * 10, 'lab'); s.fore = s.fore.filter((x) => x !== f); dispatch(s);
-    note(s, f.n + ' żegna się z firmą. Odprawa: ' + money(f.wage * 10) + '.', 'warn');
+    note(s, _f('{0} żegna się z firmą. Odprawa: {1}.', f.n, money(f.wage * 10)), 'warn');
   }
   function pinFore(s, id, pid) {
     const f = s.fore.find((x) => x.id === id); if (!f) return;
@@ -828,49 +828,50 @@
   }
   function foreTxt(f) {
     const x = foreFx(f), o = [], pc = (v) => (v > 0 ? '+' : '−') + Math.abs(Math.round(v * 100)) + '%';
-    o.push('tempo ' + pc(x.sp));
-    if (x.sb) o.push(x.st.filter((k) => k !== 'rozb').map((k) => STAGE[k].n.toLowerCase()).join(' oraz ') + ' ' + pc(x.sb));
-    if (x.q) o.push('jakość ' + (x.q > 0 ? '+' : '−') + Math.abs(Math.round(x.q)));
-    if (x.mat) o.push('zużycie materiałów −' + Math.round(x.mat * 100) + '%');
-    if (x.mor) o.push('morale rośnie');
-    if (x.safe) o.push('wypadki −' + Math.round(x.safe * 100) + '%');
-    if (x.wx) o.push('zła pogoda prawie nie szkodzi');
-    if (x.learn) o.push('ekipa uczy się ' + String(Math.round((1 + x.learn) * 10) / 10).replace('.', ',') + ' raza szybciej');
+    o.push(_f('tempo {0}', pc(x.sp)));
+    if (x.sb) o.push(x.st.filter((k) => k !== 'rozb').map((k) => Lang.lc(STAGE[k].n)).join(' ' + _('oraz') + ' ') + ' ' + pc(x.sb));
+    if (x.q) o.push(_f('jakość {0}', (x.q > 0 ? '+' : '−') + Math.abs(Math.round(x.q))));
+    if (x.mat) o.push(_f('zużycie materiałów −{0}%', Math.round(x.mat * 100)));
+    if (x.mor) o.push(_('morale rośnie'));
+    if (x.safe) o.push(_f('wypadki −{0}%', Math.round(x.safe * 100)));
+    if (x.wx) o.push(_('zła pogoda prawie nie szkodzi'));
+    if (x.learn) o.push(_f('ekipa uczy się {0} raza szybciej', Lang.num(Math.round((1 + x.learn) * 10) / 10, 1)));
     return o.join(', ');
   }
   function foreXp(s, p, v) {
     const f = foreAt(s, p); if (!f) return null;
     f.xp += v;
     while (f.lvl < 5 && f.xp >= FXP[f.lvl + 1]) {
-      f.lvl++; f.wage += 200; note(s, f.n + ' awansuje na ' + f.lvl + '. poziom brygadzisty.', 'gold');
-      if (f.lvl === 5) chron(s, f.n + ' osiąga mistrzowski, 5. poziom brygadzisty.');
+      f.lvl++; f.wage += 200; note(s, _f('{0} awansuje na {1}. poziom brygadzisty.', f.n, f.lvl), 'gold');
+      if (f.lvl === 5) chron(s, _f('{0} osiąga mistrzowski, 5. poziom brygadzisty.', f.n));
     }
     return f;
   }
 
   // ---------- wyzwania miesięczne ----------
-  const pln = (n, a, b, c) => n + ' ' + (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);
+  // liczba z rzeczownikiem w dobrej formie: p = trzy formy polskie, e i d = dwie angielskie i niemieckie
+  const pln = (n, p, e, d) => n + ' ' + Lang.plural(n, p, e, d);
   // budowy, które mają szansę skończyć się w tym miesiącu
   const soon = (s, own) => s.projects.filter((p) => !p.pause && (own || !p.own) && remainWork(p) / (TYPE[p.type].cap * 0.5) < 24).length;
   const rich = (s, k) => s.level >= 2 && s.cash > k * s.level;
   // t: treść, k: licznik, n: ile trzeba (0 = wyzwanie teraz nie ma sensu), w: waga nagrody, end: rozliczane na koniec miesiąca
   const CH = {
-    oddaj: { t: (c) => 'Oddaj ' + pln(c.n, 'budynek', 'budynki', 'budynków'), k: 'oddaj', w: 1.2, n: (s) => Math.min(4, soon(s, true)) },
-    termin: { t: (c) => 'Oddaj w terminie ' + pln(c.n, 'zlecenie', 'zlecenia', 'zleceń'), k: 'termin', w: 1.3, n: (s) => Math.min(3, soon(s)) },
-    jakosc: { t: () => 'Oddaj budynek z jakością co najmniej 80', k: 'q80', w: 1.4, n: (s) => (soon(s, true) && (s.bestQ || 0) >= 74 && (s.bestQ || 0) < 90 ? 1 : 0) },
-    umowy: { t: (c) => 'Podpisz ' + pln(c.n, 'umowę', 'umowy', 'umów'), k: 'umowa', w: 0.8, n: (s) => Math.min(3, maxProjects(s) - s.projects.length) },
-    etapy: { t: (c) => 'Ukończ ' + pln(c.n, 'etap', 'etapy', 'etapów') + ' na budowach', k: 'etap', w: 1, n: (s) => (s.projects.length ? Math.min(12, 1 + s.projects.length * 2) : 0) },
-    przetarg: { t: () => 'Wygraj przetarg', k: 'przetarg', w: 1.8, n: (s) => (s.offers.some((o) => o.tender && !TYPE[o.type].mega) ? 1 : 0) },
-    wlasna: { t: () => 'Zacznij budowę na własny rachunek', k: 'wlasna', w: 1, n: (s) => (rich(s, 400000) && freePlots(s).length > 1 ? 1 : 0) },
-    sasiad: { t: () => 'Zacznij własną budowę w miejscu z premią za sąsiedztwo +8%', k: 'sasiad', w: 1.4, n: (s) => (s.level >= 3 && rich(s, 500000) && freePlots(s).slice(0, 20).some((p) => Object.keys(TYPE).some((k) => !TYPE[k].tender && !TYPE[k].mega && TYPE[k].lvl <= s.level && allowed(s, k) && hood(s, p, k).f >= 1.08)) ? 1 : 0) },
-    dzielnica: { t: (c) => 'Zacznij budowę w dzielnicy ' + DIST[c.d].n, k: (c) => 'dz' + c.d, w: 1.1, n: (s) => (rich(s, 400000) && s.projects.length < maxProjects(s) ? 1 : 0),
+    oddaj: { t: (c) => _f('Oddaj {0}', pln(c.n, ['budynek', 'budynki', 'budynków'], ['building', 'buildings'], ['Gebäude', 'Gebäude'])), k: 'oddaj', w: 1.2, n: (s) => Math.min(4, soon(s, true)) }, // i18n-skip odmiana
+    termin: { t: (c) => _f('Oddaj w terminie {0}', pln(c.n, ['zlecenie', 'zlecenia', 'zleceń'], ['job', 'jobs'], ['Auftrag', 'Aufträge'])), k: 'termin', w: 1.3, n: (s) => Math.min(3, soon(s)) }, // i18n-skip odmiana
+    jakosc: { t: () => _('Oddaj budynek z jakością co najmniej 80'), k: 'q80', w: 1.4, n: (s) => (soon(s, true) && (s.bestQ || 0) >= 74 && (s.bestQ || 0) < 90 ? 1 : 0) },
+    umowy: { t: (c) => _f('Podpisz {0}', pln(c.n, ['umowę', 'umowy', 'umów'], ['contract', 'contracts'], ['Vertrag', 'Verträge'])), k: 'umowa', w: 0.8, n: (s) => Math.min(3, maxProjects(s) - s.projects.length) }, // i18n-skip odmiana
+    etapy: { t: (c) => _f('Ukończ {0} na budowach', pln(c.n, ['etap', 'etapy', 'etapów'], ['stage', 'stages'], ['Bauabschnitt', 'Bauabschnitte'])), k: 'etap', w: 1, n: (s) => (s.projects.length ? Math.min(12, 1 + s.projects.length * 2) : 0) }, // i18n-skip odmiana
+    przetarg: { t: () => _('Wygraj przetarg'), k: 'przetarg', w: 1.8, n: (s) => (s.offers.some((o) => o.tender && !TYPE[o.type].mega) ? 1 : 0) },
+    wlasna: { t: () => _('Zacznij budowę na własny rachunek'), k: 'wlasna', w: 1, n: (s) => (rich(s, 400000) && freePlots(s).length > 1 ? 1 : 0) },
+    sasiad: { t: () => _('Zacznij własną budowę w miejscu z premią za sąsiedztwo +8%'), k: 'sasiad', w: 1.4, n: (s) => (s.level >= 3 && rich(s, 500000) && freePlots(s).slice(0, 20).some((p) => Object.keys(TYPE).some((k) => !TYPE[k].tender && !TYPE[k].mega && TYPE[k].lvl <= s.level && allowed(s, k) && hood(s, p, k).f >= 1.08)) ? 1 : 0) },
+    dzielnica: { t: (c) => _f('Zacznij budowę w dzielnicy {0}', DIST[c.d].n), k: (c) => 'dz' + c.d, w: 1.1, n: (s) => (rich(s, 400000) && s.projects.length < maxProjects(s) ? 1 : 0),
       d: (s) => { const f = {}; freePlots(s).forEach((p) => { f[p.d] = (f[p.d] || 0) + 1; }); const l = Object.keys(f).filter((d) => f[d] >= 2); return l.length ? +pick(s, l) : -1; } },
-    remont: { t: (c) => 'Wyremontuj ' + pln(c.n, 'własny budynek', 'własne budynki', 'własnych budynków'), k: 'remont', w: 0.8, n: (s) => Math.min(2, s.plots.filter((p) => p.own && p.st === 'built' && p.q < 88).length) },
-    ulepsz: { t: (c) => 'Dodaj ' + pln(c.n, 'ulepszenie', 'ulepszenia', 'ulepszeń') + ' do własnych budynków', k: 'ulepsz', w: 1, n: (s) => (s.level >= 3 ? Math.min(3, s.plots.reduce((a, p) => a + impLeft(s, p).length, 0)) : 0) },
-    grunt: { t: () => 'Kup działkę na zapas', k: 'grunt', w: 0.8, n: (s) => (rich(s, 400000) && freePlots(s).length > 3 ? 1 : 0) },
-    ekipa: { t: (c) => 'Zatrudnij ' + pln(c.n, 'osobę', 'osoby', 'osób'), k: 'ludzie', w: 0.7, n: (s) => (s.workers.length < maxWorkers(s) - 1 ? 2 : 0) },
-    spokoj: { t: () => 'Miesiąc bez wypadku na budowie', k: 'wypadek', w: 1, end: true, n: (s) => (s.workers.length >= 8 && s.projects.length ? 1 : 0) },
-    obrot: { t: (c) => 'Zbierz ' + money(c.n) + ' przychodu', k: 'przychod', w: 1.3, n: (s) => { const m = s.months.slice(-3); return m.length < 2 ? 0 : round(m.reduce((a, x) => a + x.inc, 0) / m.length * 1.1, 10000); } },
+    remont: { t: (c) => _f('Wyremontuj {0}', pln(c.n, ['własny budynek', 'własne budynki', 'własnych budynków'], ['own building', 'own buildings'], ['eigenes Gebäude', 'eigene Gebäude'])), k: 'remont', w: 0.8, n: (s) => Math.min(2, s.plots.filter((p) => p.own && p.st === 'built' && p.q < 88).length) }, // i18n-skip odmiana
+    ulepsz: { t: (c) => _f('Dodaj {0} do własnych budynków', pln(c.n, ['ulepszenie', 'ulepszenia', 'ulepszeń'], ['upgrade', 'upgrades'], ['Upgrade', 'Upgrades'])), k: 'ulepsz', w: 1, n: (s) => (s.level >= 3 ? Math.min(3, s.plots.reduce((a, p) => a + impLeft(s, p).length, 0)) : 0) }, // i18n-skip odmiana
+    grunt: { t: () => _('Kup działkę na zapas'), k: 'grunt', w: 0.8, n: (s) => (rich(s, 400000) && freePlots(s).length > 3 ? 1 : 0) },
+    ekipa: { t: (c) => _f('Zatrudnij {0}', pln(c.n, ['osobę', 'osoby', 'osób'], ['person', 'people'], ['Person', 'Personen'])), k: 'ludzie', w: 0.7, n: (s) => (s.workers.length < maxWorkers(s) - 1 ? 2 : 0) }, // i18n-skip odmiana
+    spokoj: { t: () => _('Miesiąc bez wypadku na budowie'), k: 'wypadek', w: 1, end: true, n: (s) => (s.workers.length >= 8 && s.projects.length ? 1 : 0) },
+    obrot: { t: (c) => _f('Zbierz {0} przychodu', money(c.n)), k: 'przychod', w: 1.3, n: (s) => { const m = s.months.slice(-3); return m.length < 2 ? 0 : round(m.reduce((a, x) => a + x.inc, 0) / m.length * 1.1, 10000); } },
   };
   const chVal = (s, c) => (c.k === 'przychod' ? s.totals.inc : s.cnt[c.k] || 0) - c.b;
   const daysLeft = (day) => { const a = dateOf(day); return Math.round((Date.UTC(a.getUTCFullYear(), a.getUTCMonth() + 1, 1) - a.getTime()) / 864e5); };
@@ -884,16 +885,16 @@
       c.r = round(5000 * pw(s.level) * H.w, 1000); list.push(c);
     }
     s.chal = { until: Math.floor(s.day) + daysLeft(s.day), list, all: 0 };
-    if (list.length) note(s, 'Nowe wyzwania na ' + dateOf(s.day).toLocaleDateString('pl-PL', { month: 'long', timeZone: 'UTC' }) + '. Lista jest w karcie celu.', 'gold');
+    if (list.length) note(s, _f('Nowe wyzwania na {0}. Lista jest w karcie celu.', dateOf(s.day).toLocaleDateString(Lang.loc, { month: 'long', timeZone: 'UTC' })), 'gold');
   }
   function chalWin(s, c) {
     c.ok = 1; earn(s, c.r); addRep(s, 0.5); addXp(s, Math.round(4 * Math.pow(s.level, 1.5)));
-    note(s, 'Wyzwanie wykonane: ' + CH[c.id].t(c) + '. Nagroda ' + money(c.r) + '.', 'gold'); emit('goal', {});
+    note(s, _f('Wyzwanie wykonane: {0}. Nagroda {1}.', CH[c.id].t(c), money(c.r)), 'gold'); emit('goal', {});
     const L = s.chal.list;
     if (L.length === 3 && L.every((x) => x.ok) && !s.chal.all) {
       const r = L.reduce((a, x) => a + x.r, 0);
       s.chal.all = 1; earn(s, r); addRep(s, 2); count(s, 'komplet');
-      note(s, 'Komplet wyzwań! Dodatkowa premia ' + money(r) + ' i renoma +2.', 'gold', { big: true });
+      note(s, _f('Komplet wyzwań! Dodatkowa premia {0} i renoma +2.', money(r)), 'gold', { big: true });
     }
   }
   function checkChal(s) { if (s.chal) s.chal.list.forEach((c) => { if (!c.ok && !CH[c.id].end && chVal(s, c) >= c.n) chalWin(s, c); }); }
@@ -916,7 +917,7 @@
 
   // ---------- rywal: licytacje, zakłady, podbieranie ludzi ----------
   const boss = (s) => (s.nem ? BOSS[s.nem.b] : null);
-  const NEWF = ['Feniks-Bud', 'Rewanż-Bud', 'Drugi Oddech', 'Nowy Start'];
+  const NEWF = ['Feniks-Bud', 'Rewanż-Bud', 'Drugi Oddech', 'Nowy Start']; // i18n-skip nazwy firm
   function nemesis(s) {
     if (s.event) return;
     if (!s.nem) {
@@ -930,7 +931,7 @@
       } else return;
       const back = (s.exb || []).includes(i); s.exb = (s.exb || []).concat(i);
       s.nem = { b: i, f, w: 0, l: 0, next: s.day + 12, auc: s.day, bet: null };
-      chron(s, 'Nowy rywal: ' + BOSS[i].n + ', ' + f + '.'); emit('boss', { back });
+      chron(s, _f('Nowy rywal: {0}, {1}.', BOSS[i].n, f)); emit('boss', { back });
       return;
     }
     const N = s.nem;
@@ -955,12 +956,12 @@
     const B = boss(s), r = s.rivals.find((x) => x.id === b.rid); s.nem.bet = null; if (r) r.bet = 0;
     if (win) {
       s.nem.l++; earn(s, b.stake); addRep(s, 2); count(s, 'zaklad');
-      chron(s, 'Wygrany zakład (' + TYPE[b.type].n + '): ' + money(b.stake) + '.');
-      note(s, 'Zakład wygrany! ' + B.n + ' płaci ' + money(b.stake) + '.', 'gold', { big: true });
+      chron(s, _f('Wygrany zakład ({0}): {1}.', TYPE[b.type].n, money(b.stake)));
+      note(s, _f('Zakład wygrany! {0} płaci {1}.', B.n, money(b.stake)), 'gold', { big: true });
     } else {
       s.nem.w++; pay(s, b.stake, 'other'); addRep(s, -1);
-      chron(s, 'Przegrany zakład (' + TYPE[b.type].n + ').');
-      note(s, 'Zakład przegrany. ' + (late ? 'Firma ' + s.nem.f + ' była szybsza. ' : '') + 'Płacisz ' + money(b.stake) + '.', 'bad');
+      chron(s, _f('Przegrany zakład ({0}).', TYPE[b.type].n));
+      note(s, late ? _f('Zakład przegrany. Firma {0} była szybsza. Płacisz {1}.', s.nem.f, money(b.stake)) : _f('Zakład przegrany. Płacisz {0}.', money(b.stake)), 'bad');
     }
     emit('bet', { win });
   }
@@ -979,20 +980,20 @@
     return true;
   }
   function auction(s, k) {
-    const e = s.event, pl = lot(s), B = boss(s); if (!pl || !B || !isFree(pl)) return 'Temat upadł.';
+    const e = s.event, pl = lot(s), B = boss(s); if (!pl || !B || !isFree(pl)) return _('Temat upadł.');
     const c = round(e.base * k, 1000);
-    if (k && s.cash < c) return 'Zabrakło gotówki na taką ofertę. Działka zostaje na sprzedaż.';
+    if (k && s.cash < c) return _('Zabrakło gotówki na taką ofertę. Działka zostaje na sprzedaż.');
     s.offers = s.offers.filter((o) => o.plot !== pl.id);
     if (k && k >= e.max) {
       pay(s, c, 'other'); pl.land = true; pl.paid = c; s.landDone = true; s.nem.l++; count(s, 'grunt'); emit('plot', { plot: pl.id });
-      let m = 'Działka jest Twoja za ' + money(c) + '. ' + B.n + ' trzaska drzwiami.';
-      if (e.build) { const r = buildOwn(s, pl.id, e.build); m += typeof r === 'string' ? ' ' + r : ' Ekipa zaczyna: ' + TYPE[e.build].n.toLowerCase() + '.'; }
+      let m = _f('Działka jest Twoja za {0}. {1} trzaska drzwiami.', money(c), B.n);
+      if (e.build) { const r = buildOwn(s, pl.id, e.build); m += ' ' + (typeof r === 'string' ? r : _f('Ekipa zaczyna: {0}.', Lang.lc(TYPE[e.build].n))); }
       return m;
     }
     s.nem.w++;
     const ty = (DIST[pl.d || 0].types || ['dom', 'kamienica', 'pawilon', 'blok']).filter((x) => TYPE[x].lvl <= s.level);
     startRival(s, pl, ty.length ? pick(s, ty) : 'dom', s.nem.f);
-    return (k ? B.n + ' daje jeszcze więcej i bierze działkę. ' : B.n + ' kupuje działkę bez walki. ') + 'Koparki już jadą.';
+    return (k ? _f('{0} daje jeszcze więcej i bierze działkę.', B.n) : _f('{0} kupuje działkę bez walki.', B.n)) + ' ' + _('Koparki już jadą.');
   }
 
   // ---------- nowe miasto po wygranej ----------
@@ -1003,19 +1004,19 @@
     const perks = Object.assign({}, s.perks); perks[pk] = (perks[pk] || 0) + 1;
     const legacy = s.legacy.concat({ city: s.city, v: companyValue(s), done: s.done, day: Math.floor(s.day) });
     const n = create({ seed, diff: s.diff, name: s.name, city, perks, legacy });
-    legacy.forEach((l) => chron(n, 'Wcześniej: ' + CITY[l.city].n + ', oddane budynki: ' + l.done + ', wartość firmy ' + money(l.v) + '.'));
+    legacy.forEach((l) => chron(n, _f('Wcześniej: {0}, oddane budynki: {1}, wartość firmy {2}.', CITY[l.city].n, l.done, money(l.v))));
     return n;
   }
 
   // ---------- ekipa ----------
   function hire(s, id) {
     const i = s.cands.findIndex((c) => c.id === id);
-    if (i < 0) return 'Kandydat zrezygnował.';
-    if (s.workers.length >= maxWorkers(s)) return 'Brak miejsc. Rozbuduj zaplecze socjalne.';
+    if (i < 0) return _('Kandydat zrezygnował.');
+    if (s.workers.length >= maxWorkers(s)) return _('Brak miejsc. Rozbuduj zaplecze socjalne.');
     const w = s.cands.splice(i, 1)[0];
     w.since = s.day; s.workers.push(w); count(s, 'ludzie');
     dispatch(s);
-    note(s, 'Zatrudniono: ' + w.n + ' (' + TRADE[w.trade].n.toLowerCase() + ').', 'ok');
+    note(s, _f('Zatrudniono: {0} ({1}).', w.n, Lang.lc(TRADE[w.trade].n)), 'ok');
     return w;
   }
   function fire(s, id) {
@@ -1025,15 +1026,15 @@
     s.workers = s.workers.filter((x) => x !== w);
     s.workers.forEach((x) => { x.morale = clamp(x.morale - 3, 0, 100); });
     dispatch(s);
-    note(s, w.n + ' odchodzi z firmy. Odprawa: ' + money(w.wage * 5) + '.', 'warn');
+    note(s, _f('{0} odchodzi z firmy. Odprawa: {1}.', w.n, money(w.wage * 5)), 'warn');
   }
   function bonus(s) {
     const c = s.workers.length * 350;
-    if (s.cash < c) return 'Brakuje pieniędzy na premię.';
-    if (s.bonusDay > s.day) return 'Premia była niedawno. Poczekaj kilka dni.';
+    if (s.cash < c) return _('Brakuje pieniędzy na premię.');
+    if (s.bonusDay > s.day) return _('Premia była niedawno. Poczekaj kilka dni.');
     pay(s, c, 'lab'); s.bonusDay = s.day + 7;
     s.workers.forEach((w) => { w.morale = clamp(w.morale + 14, 0, 100); });
-    note(s, 'Premia wypłacona. Ekipa zadowolona.', 'ok');
+    note(s, _('Premia wypłacona. Ekipa zadowolona.'), 'ok');
     return true;
   }
   function pin(s, wid, pid) {
@@ -1116,8 +1117,8 @@
     q = Math.max(0.1, Math.round(q * 10) / 10);
     const d = deliv(s), c = q * s.price[k] * disc(s, k, q) * (direct ? 1.07 : 1) + d.c;
     if (!direct) {
-      if (stockVol(s) + q * MAT[k].vol > capacity(s) + 0.01) { const f = Math.floor(Math.max(0, capacity(s) - stockVol(s)) / MAT[k].vol * 10) / 10; return 'Magazyn tego nie pomieści.' + (f >= 0.1 ? ' Zmieści się jeszcze ' + f + ' ' + MAT[k].u + '.' : ' Rozbuduj go w zakładce Firma.'); }
-      if (s.cash < c) return 'Brakuje pieniędzy na zamówienie.';
+      if (stockVol(s) + q * MAT[k].vol > capacity(s) + 0.01) { const f = Math.floor(Math.max(0, capacity(s) - stockVol(s)) / MAT[k].vol * 10) / 10; return f >= 0.1 ? _f('Magazyn tego nie pomieści. Zmieści się jeszcze {0} {1}.', Lang.num(f, 1), MAT[k].u) : _('Magazyn tego nie pomieści. Rozbuduj go w zakładce Firma.'); }
+      if (s.cash < c) return _('Brakuje pieniędzy na zamówienie.');
     }
     pay(s, c, 'mat');
     s.orders.push({ k, q, at: s.day + d.t, direct: direct || 0 });
@@ -1128,9 +1129,9 @@
   const surplus = (s, k) => Math.max(0, Math.floor((s.stock[k] - demand(s)[k]) * 10) / 10);
   const sellValue = (s, k) => surplus(s, k) * s.price[k] * 0.7;
   function sellMat(s, k) {
-    const q = surplus(s, k); if (q < 1) return 'Nie masz nadwyżki: wszystko pójdzie na budowy.';
+    const q = surplus(s, k); if (q < 1) return _('Nie masz nadwyżki: wszystko pójdzie na budowy.');
     const v = sellValue(s, k); s.stock[k] = Math.max(0, s.stock[k] - q); earn(s, v);
-    note(s, 'Sprzedano nadwyżkę: ' + MAT[k].n.toLowerCase() + ', ' + q + ' ' + MAT[k].u + ' za ' + money(v) + '.', 'ok');
+    note(s, _f('Sprzedano nadwyżkę: {0}, {1} {2} za {3}.', Lang.lc(MAT[k].n), Lang.num(q, 1), MAT[k].u, money(v)), 'ok');
     return true;
   }
   // ile materiału brakuje na wszystkie prowadzone budowy
@@ -1164,11 +1165,11 @@
   // ---------- sprzęt, rozwój, bank ----------
   function buyMach(s, k) {
     const c = MACH[k].buy;
-    if (s.cash < c) return 'Brakuje pieniędzy.';
+    if (s.cash < c) return _('Brakuje pieniędzy.');
     pay(s, c, 'other');
     s.mach.push({ id: s.nid++, k, cond: 100, site: 0, rep: 0 });
     allocMach(s); emit('mach', {});
-    note(s, 'Kupiono: ' + MACH[k].n + '.', 'ok');
+    note(s, _f('Kupiono: {0}.', MACH[k].n), 'ok');
     return true;
   }
   const machValue = (m) => round(MACH[m.k].buy * (0.25 + 0.4 * m.cond / 100), 500);
@@ -1177,36 +1178,45 @@
     const m = s.mach.find((x) => x.id === id); if (!m) return;
     earn(s, machValue(m)); s.mach = s.mach.filter((x) => x !== m);
     allocMach(s); emit('mach', {});
-    note(s, 'Sprzedano: ' + MACH[m.k].n + '.', 'ok');
+    note(s, _f('Sprzedano: {0}.', MACH[m.k].n), 'ok');
   }
   function service(s, id) {
     const m = s.mach.find((x) => x.id === id); if (!m) return;
     const c = serviceCost(s, m);
-    if (s.cash < c) return 'Brakuje pieniędzy na serwis.';
+    if (s.cash < c) return _('Brakuje pieniędzy na serwis.');
     pay(s, c, 'other'); m.cond = 100; m.rep = 0; allocMach(s);
-    note(s, MACH[m.k].n + ' po serwisie jak nowa.', 'ok');
+    note(s, _f('{0} po serwisie jak nowa.', MACH[m.k].n), 'ok');
     return true;
   }
   function upgrade(s, k) {
     const l = s.upg[k], c = UPG[k].cost[l];
-    if (c === undefined) return 'Maksymalny poziom.';
-    if (s.level < Math.min(MAXL, l + 1)) return 'Wymaga poziomu firmy ' + Math.min(MAXL, l + 1) + '.';
-    if (s.cash < c) return 'Brakuje pieniędzy.';
+    if (c === undefined) return _('Maksymalny poziom.');
+    if (s.level < Math.min(MAXL, l + 1)) return _f('Wymaga poziomu firmy {0}.', Math.min(MAXL, l + 1));
+    if (s.cash < c) return _('Brakuje pieniędzy.');
     pay(s, c, 'other'); s.upg[k]++; emit('hq', {});
-    note(s, UPG[k].n + ': poziom ' + s.upg[k] + '.', 'ok');
+    note(s, _f('{0}: poziom {1}.', UPG[k].n, s.upg[k]), 'ok');
+    return true;
+  }
+  // premia od sponsora za obejrzaną reklamę (tylko aplikacja na Androida): rośnie z poziomem, raz na 5 dni gry
+  const sponsorAmt = (s) => round(15000 * pw(Math.max(1, s.level)), 1000);
+  const sponsorIn = (s) => Math.max(0, Math.ceil((s.spDay || 0) - s.day));
+  function sponsor(s) {
+    if (sponsorIn(s) > 0) return _f('Sponsor wróci za {0}.', Lang.days(sponsorIn(s)));
+    const v = sponsorAmt(s); s.spDay = s.day + 5; earn(s, v);
+    note(s, _f('Sponsor dorzucił {0}.', money(v)), 'gold');
     return true;
   }
   function borrow(s, v) {
-    if (s.rules && s.rules.noLoan) return 'W tym scenariuszu bank nie udziela kredytów.';
-    if (s.loan + v > creditLimit(s)) return 'Bank nie da więcej.';
+    if (s.rules && s.rules.noLoan) return _('W tym scenariuszu bank nie udziela kredytów.');
+    if (s.loan + v > creditLimit(s)) return _('Bank nie da więcej.');
     s.loan += v; s.cash += v; emit('cash', { v });
-    note(s, 'Kredyt ' + money(v) + ' na koncie.', 'ok'); return true;
+    note(s, _f('Kredyt {0} na koncie.', money(v)), 'ok'); return true;
   }
   function repay(s, v) {
     v = Math.min(v, s.loan, Math.max(0, s.cash));
-    if (v <= 0) return 'Nie ma czego lub z czego spłacić.';
+    if (v <= 0) return _('Nie ma czego lub z czego spłacić.');
     s.loan -= v; s.cash -= v;
-    note(s, 'Spłacono ' + money(v) + ' kredytu.', 'ok'); return true;
+    note(s, _f('Spłacono {0} kredytu.', money(v)), 'ok'); return true;
   }
 
   // ---------- zakończenie budowy ----------
@@ -1238,15 +1248,15 @@
     }
     s.bestQ = Math.max(s.bestQ || 0, q);
     const mo = dateOf(s.day).getUTCMonth(); if (mo === 11 || mo <= 1) s.winter = true;
-    if (s.built[p.type] === 1) chron(s, 'Pierwszy w historii firmy: ' + T.n.toLowerCase() + '.');
+    if (s.built[p.type] === 1) chron(s, _f('Pierwszy w historii firmy: {0}.', Lang.lc(T.n)));
     r.rep = Math.round(s.rep);
     r.xp = Math.round(T.xp * clamp(q / 78, 0.6, 1.2) * (late > 10 ? 0.75 : 1) * (p.own ? 0.8 : 1));
     addXp(s, r.xp);
     s.workers.forEach((w) => { if (w.site === p.id) w.morale = clamp(w.morale + 5, 0, 100); });
     emit('done', { r });
-    s.log.unshift({ d: Math.floor(s.day), m: 'Oddano: ' + T.n + '. Wynik ' + money(r.profit) + '.', k: r.profit >= 0 ? 'gold' : 'bad' });
+    s.log.unshift({ d: Math.floor(s.day), m: _f('Oddano: {0}. Wynik {1}.', T.n, money(r.profit)), k: r.profit >= 0 ? 'gold' : 'bad' });
     if (p.type === 'wiezowiec' && !s.won) { s.won = true; emit('win', {}); }
-    if (T.mega) { chron(s, 'Wielka inwestycja: ' + T.n + '.'); addRep(s, p.type === 'stadion' ? 8 : 5); note(s, 'Wielka inwestycja gotowa: ' + T.n + '! ' + T.eff + '.', 'gold', { big: true }); }
+    if (T.mega) { chron(s, _f('Wielka inwestycja: {0}.', T.n)); addRep(s, p.type === 'stadion' ? 8 : 5); note(s, _f('Wielka inwestycja gotowa: {0}! {1}.', T.n, T.eff), 'gold', { big: true }); }
     dispatch(s);
   }
   function cancel(s, p, byClient) {
@@ -1254,8 +1264,8 @@
     s.projects = s.projects.filter((x) => x !== p);
     if (s.nem && s.nem.bet && s.nem.bet.pid === p.id) endBet(s, false);
     pl.st = 'ruin'; pl.vr = p.vr; pl.pid = 0; pl.type = null;
-    if (!p.own) { const c = p.price * 0.1; pay(s, c, 'other'); addRep(s, -10); note(s, (byClient ? 'Klient zerwał umowę' : 'Zerwano umowę') + ': ' + TYPE[p.type].n + '. Kara ' + money(c) + '.', 'bad', { big: true }); }
-    else note(s, 'Inwestycja porzucona.', 'warn');
+    if (!p.own) { const c = p.price * 0.1; pay(s, c, 'other'); addRep(s, -10); note(s, byClient ? _f('Klient zerwał umowę: {0}. Kara {1}.', TYPE[p.type].n, money(c)) : _f('Zerwano umowę: {0}. Kara {1}.', TYPE[p.type].n, money(c)), 'bad', { big: true }); }
+    else note(s, _('Inwestycja porzucona.'), 'warn');
     emit('site', { id: 0, plot: p.plot });
     dispatch(s);
   }
@@ -1268,131 +1278,131 @@
     return q < 0.45 ? { r: 1, t: up + ':' + low } : q < 0.7 ? { r: 0, t: low + ':' + low } : { r: -1, t: low + ':' + up };
   }
   const EVENTS = {
-    pip: { w: 1.2, c: (s) => s.projects.length, t: 'Kontrola inspekcji pracy',
-      x: () => 'Na placu stoi inspektor z teczką i prosi o dokumenty BHP.',
-      o: [['Wpuść i pokaż papiery', (s) => { if (rnd(s) < 0.4 + s.upg.bhp * 0.2) { addRep(s, 2); return 'Wszystko w porządku. Inspektor pochwalił kaski.'; } const f = 3000 + 3500 * s.level; pay(s, f, 'other'); return 'Brak barierek i dwóch szkoleń. Mandat ' + money(f) + '.'; }],
-        ['Wstrzymaj prace i posprzątaj', (s) => { s.projects.forEach((p) => { p.halt = Math.max(p.halt, s.day + 1); }); addRep(s, 1); return 'Dzień przestoju, ale kontrola bez uwag.'; }]] },
-    kradziez: { w: 1, c: (s) => stockVol(s) > 25, t: 'Nocna kradzież',
-      x: () => 'Ktoś przeciął siatkę i buszował w magazynie.',
-      o: [['Zgłoś na policję', (s) => { if (rnd(s) < 0.4) return 'Złodzieja złapano na skupie złomu. Towar wrócił.'; MK.forEach((k) => { s.stock[k] *= 0.75; }); return 'Sprawa umorzona. Przepadła ćwierć zapasów.'; }],
-        ['Wynajmij ochronę', (s) => { const c = 4000 + 1500 * s.level; pay(s, c, 'other'); MK.forEach((k) => { s.stock[k] *= 0.93; }); return 'Ochrona z psem kosztuje ' + money(c) + ', ale straty są małe.'; }]] },
-    arche: { w: 1, site: (p) => p.stages.some((x) => x.k === 'ziemne' && x.done > 0.05 && x.done < 1), t: 'Skorupy w wykopie',
-      x: () => 'Koparka wydobyła gliniane garnki. Operator twierdzi, że to pradziejowe.',
-      o: [['Wezwij archeologów', (s) => { const p = site(s); if (p) { p.halt = s.day + 4; p.deadline += 4; } addRep(s, 4); return 'Cztery dni przerwy i przesunięty termin. Gazeta napisała o odpowiedzialnej firmie.'; }],
-        ['Kop dalej, nikt nie widział', (s) => { if (rnd(s) < 0.4) { const f = 15000 + 12000 * s.level; pay(s, f, 'other'); addRep(s, -8); return 'Ktoś widział. Kara ' + money(f) + ' i wstyd w powiecie.'; } return 'Cisza. Garnki wróciły do ziemi.'; }]] },
-    sasiad: { w: 1.1, site: () => true, t: 'Sąsiad ma dość hałasu',
-      x: () => 'Pan z naprzeciwka puszcza disco polo w stronę budowy i grozi pozwem.',
-      o: [['Zanieś ciasto i przeproś (1 200 zł)', (s) => { pay(s, 1200, 'other'); addRep(s, 1); return 'Ciasto zadziałało. Sąsiad sam podaje narzędzia.'; }],
-        ['Zrób dzień ciszy', (s) => { const p = site(s); if (p) p.halt = s.day + 1; return 'Dzień bez młotów. Sąsiad odpuścił.'; }],
-        ['Ignoruj', (s) => { addRep(s, -3); return 'Długi wątek na osiedlowym forum. Renoma spada.'; }]] },
-    zmiana: { w: 1.3, site: (p) => !p.own && p.stages.some((x) => x.k === 'konstr' && x.done < 0.8), t: 'Klient zmienia projekt',
-      x: () => 'Inwestor obejrzał coś w internecie i chce przestawić ściany.',
-      o: [['Zgoda, za dopłatą', (s) => { const p = site(s); if (!p) return 'Temat upadł.'; const d = round(p.price * 0.09, 500); p.price += d; p.stages.forEach((x) => { if (x.done < 1) x.work = Math.round(x.work * 1.1); }); p.deadline += 2; return 'Aneks na ' + money(d) + ', dwa dni więcej i 10% więcej pracy.'; }],
-        ['Trzymamy się projektu', (s) => { if (rnd(s) < 0.5) { addRep(s, -2); return 'Klient się obraził, ale umowa to umowa.'; } return 'Klient przyznał rację.'; }]] },
-    podwyzka: { w: 1.1, who: true, t: 'Rozmowa o podwyżce',
-      x: (s, w) => w.n + ' puka do biura: „Szefie, ceny rosną, a ja robię za dwóch”.',
-      o: [['Daj 12% więcej', (s, w) => { w.wage = round(w.wage * 1.12, 5); w.morale = clamp(w.morale + 25, 0, 100); return 'Nowa stawka: ' + money(w.wage) + ' dziennie.'; }],
-        ['Jednorazowa premia', (s, w) => { pay(s, w.wage * 5, 'lab'); w.morale = clamp(w.morale + 10, 0, 100); return 'Premia ' + money(w.wage * 5) + ' załatwiła sprawę.'; }],
-        ['Nie teraz', (s, w) => { w.morale = clamp(w.morale - 28, 0, 100); return 'Drzwi trzasnęły. Morale spada.'; }]] },
-    podkup: { w: 0.8, who: 'best', c: (s) => s.workers.length > 5, t: 'Konkurencja podkupuje fachowca',
-      x: (s, w) => w.n + ' dostaje ofertę od konkurencji.',
-      o: [['Przebij stawkę (+20%)', (s, w) => { w.wage = round(w.wage * 1.2, 5); w.morale = clamp(w.morale + 20, 0, 100); return 'Zostaje w firmie.'; }],
-        ['Odwołaj się do lojalności', (s, w) => { if (rnd(s) * 100 < w.morale * 0.8) return '„Z wami zaczynałem, z wami skończę”. Zostaje.'; s.workers = s.workers.filter((x) => x !== w); dispatch(s); return 'Nie wyszło. Szukaj następcy.'; }]] },
-    sponsor: { w: 0.8, t: 'Lokalny klub szuka sponsora',
-      x: (s) => 'Prezes LKS Orzeł ' + cityOf(s).n + ' proponuje logo firmy na koszulkach juniorów.',
-      o: [['Sponsoruj', (s) => {
+    pip: { w: 1.2, c: (s) => s.projects.length, t: _('Kontrola inspekcji pracy'),
+      x: () => _('Na placu stoi inspektor z teczką i prosi o dokumenty BHP.'),
+      o: [[_('Wpuść i pokaż papiery'), (s) => { if (rnd(s) < 0.4 + s.upg.bhp * 0.2) { addRep(s, 2); return _('Wszystko w porządku. Inspektor pochwalił kaski.'); } const f = 3000 + 3500 * s.level; pay(s, f, 'other'); return _f('Brak barierek i dwóch szkoleń. Mandat {0}.', money(f)); }],
+        [_('Wstrzymaj prace i posprzątaj'), (s) => { s.projects.forEach((p) => { p.halt = Math.max(p.halt, s.day + 1); }); addRep(s, 1); return _('Dzień przestoju, ale kontrola bez uwag.'); }]] },
+    kradziez: { w: 1, c: (s) => stockVol(s) > 25, t: _('Nocna kradzież'),
+      x: () => _('Ktoś przeciął siatkę i buszował w magazynie.'),
+      o: [[_('Zgłoś na policję'), (s) => { if (rnd(s) < 0.4) return _('Złodzieja złapano na skupie złomu. Towar wrócił.'); MK.forEach((k) => { s.stock[k] *= 0.75; }); return _('Sprawa umorzona. Przepadła ćwierć zapasów.'); }],
+        [_('Wynajmij ochronę'), (s) => { const c = 4000 + 1500 * s.level; pay(s, c, 'other'); MK.forEach((k) => { s.stock[k] *= 0.93; }); return _f('Ochrona z psem kosztuje {0}, ale straty są małe.', money(c)); }]] },
+    arche: { w: 1, site: (p) => p.stages.some((x) => x.k === 'ziemne' && x.done > 0.05 && x.done < 1), t: _('Skorupy w wykopie'),
+      x: () => _('Koparka wydobyła gliniane garnki. Operator twierdzi, że to pradziejowe.'),
+      o: [[_('Wezwij archeologów'), (s) => { const p = site(s); if (p) { p.halt = s.day + 4; p.deadline += 4; } addRep(s, 4); return _('Cztery dni przerwy i przesunięty termin. Gazeta napisała o odpowiedzialnej firmie.'); }],
+        [_('Kop dalej, nikt nie widział'), (s) => { if (rnd(s) < 0.4) { const f = 15000 + 12000 * s.level; pay(s, f, 'other'); addRep(s, -8); return _f('Ktoś widział. Kara {0} i wstyd w powiecie.', money(f)); } return _('Cisza. Garnki wróciły do ziemi.'); }]] },
+    sasiad: { w: 1.1, site: () => true, t: _('Sąsiad ma dość hałasu'),
+      x: () => _('Pan z naprzeciwka puszcza disco polo w stronę budowy i grozi pozwem.'),
+      o: [[_f('Zanieś ciasto i przeproś ({0})', money(1200)), (s) => { pay(s, 1200, 'other'); addRep(s, 1); return _('Ciasto zadziałało. Sąsiad sam podaje narzędzia.'); }],
+        [_('Zrób dzień ciszy'), (s) => { const p = site(s); if (p) p.halt = s.day + 1; return _('Dzień bez młotów. Sąsiad odpuścił.'); }],
+        [_('Ignoruj'), (s) => { addRep(s, -3); return _('Długi wątek na osiedlowym forum. Renoma spada.'); }]] },
+    zmiana: { w: 1.3, site: (p) => !p.own && p.stages.some((x) => x.k === 'konstr' && x.done < 0.8), t: _('Klient zmienia projekt'),
+      x: () => _('Inwestor obejrzał coś w internecie i chce przestawić ściany.'),
+      o: [[_('Zgoda, za dopłatą'), (s) => { const p = site(s); if (!p) return _('Temat upadł.'); const d = round(p.price * 0.09, 500); p.price += d; p.stages.forEach((x) => { if (x.done < 1) x.work = Math.round(x.work * 1.1); }); p.deadline += 2; return _f('Aneks na {0}, dwa dni więcej i 10% więcej pracy.', money(d)); }],
+        [_('Trzymamy się projektu'), (s) => { if (rnd(s) < 0.5) { addRep(s, -2); return _('Klient się obraził, ale umowa to umowa.'); } return _('Klient przyznał rację.'); }]] },
+    podwyzka: { w: 1.1, who: true, t: _('Rozmowa o podwyżce'),
+      x: (s, w) => _f('{0} puka do biura: „Szefie, ceny rosną, a ja robię za dwóch”.', w.n),
+      o: [[_('Daj 12% więcej'), (s, w) => { w.wage = round(w.wage * 1.12, 5); w.morale = clamp(w.morale + 25, 0, 100); return _f('Nowa stawka: {0} dziennie.', money(w.wage)); }],
+        [_('Jednorazowa premia'), (s, w) => { pay(s, w.wage * 5, 'lab'); w.morale = clamp(w.morale + 10, 0, 100); return _f('Premia {0} załatwiła sprawę.', money(w.wage * 5)); }],
+        [_('Nie teraz'), (s, w) => { w.morale = clamp(w.morale - 28, 0, 100); return _('Drzwi trzasnęły. Morale spada.'); }]] },
+    podkup: { w: 0.8, who: 'best', c: (s) => s.workers.length > 5, t: _('Konkurencja podkupuje fachowca'),
+      x: (s, w) => _f('{0} dostaje ofertę od konkurencji.', w.n),
+      o: [[_('Przebij stawkę (+20%)'), (s, w) => { w.wage = round(w.wage * 1.2, 5); w.morale = clamp(w.morale + 20, 0, 100); return _('Zostaje w firmie.'); }],
+        [_('Odwołaj się do lojalności'), (s, w) => { if (rnd(s) * 100 < w.morale * 0.8) return _('„Z wami zaczynałem, z wami skończę”. Zostaje.'); s.workers = s.workers.filter((x) => x !== w); dispatch(s); return _('Nie wyszło. Szukaj następcy.'); }]] },
+    sponsor: { w: 0.8, t: _('Lokalny klub szuka sponsora'),
+      x: (s) => _f('Prezes LKS Orzeł {0} proponuje logo firmy na koszulkach juniorów.', cityOf(s).n),
+      o: [[_('Sponsoruj'), (s) => {
         const c = 3000 + 3000 * s.level, m = matchScore(s); pay(s, c, 'other');
-        if (m.r > 0) { addRep(s, 4); return 'Wydatek ' + money(c) + '. Juniorzy wygrali ' + m.t + ', renoma rośnie.'; }
-        return 'Wydatek ' + money(c) + '. Juniorzy ' + (m.r ? 'przegrali ' : 'zremisowali ') + m.t + '. Kibice ledwo zauważyli logo, renoma bez zmian.'; }],
-        ['Odmów grzecznie', () => 'Prezes poszedł do piekarni.']] },
-    promo: { w: 1.1, c: (s) => capacity(s) - stockVol(s) > 60, t: 'Wyprzedaż w hurtowni',
-      x: () => 'Hurtownia czyści plac: pustaki i cegła 40% taniej, do wzięcia od ręki.',
-      o: [['Bierz, ile wejdzie (do 60 palet)', (s) => { const q = Math.floor(Math.min(60, (capacity(s) - stockVol(s)) / 1.5)), c = q * s.price.cegla * 0.6; if (q < 1) return 'Magazyn jest pełny, okazja przepadła.'; if (s.cash < c) return 'Za mało gotówki, okazja uciekła.'; pay(s, c, 'mat'); s.stock.cegla += q; return q + ' palet za ' + money(c) + '.'; }],
-        ['Nie potrzebuję', () => 'Wzięła konkurencja.']] },
-    niewypal: { w: 0.5, site: (p) => p.stages.some((x) => x.k === 'ziemne' && x.done < 1), t: 'Niewypał w wykopie',
-      x: () => 'Łyżka koparki zadzwoniła o coś metalowego. Z lotkami.',
-      o: [['Ewakuacja i saperzy', (s) => { const p = site(s); if (p) { p.halt = s.day + 2; p.deadline += 2; } addRep(s, 1); return 'Saperzy zabrali pamiątkę. Termin przesunięty o dwa dni.'; }]] },
-    rura: { w: 1, site: (p) => activeStages(p).some((i) => ['ziemne', 'fund'].includes(p.stages[i].k)), t: 'Pęknięta rura',
-      x: () => 'Na mapie jej nie było. Teraz jest fontanna.',
-      o: [['Pogotowie wodociągowe', (s) => { const c = 4500 + 1500 * s.level; pay(s, c, 'other'); return 'Naprawione w godzinę za ' + money(c) + '.'; }],
-        ['Naprawimy sami', (s) => { const p = site(s); if (p) p.halt = s.day + 1.5; return 'Półtora dnia w kaloszach, ale za darmo.'; }]] },
-    tv: { w: 0.7, site: (p) => projProgress(p) > 0.3, t: 'Telewizja na budowie',
-      x: () => 'Lokalna stacja chce nakręcić materiał o Twojej firmie.',
-      o: [['Zapraszamy', (s) => { const p = site(s), q = p && p.qw ? p.q / p.qw : 60; if (q + rr(s, -8, 8) > 72) { addRep(s, 5); return 'Piękne ujęcia, równe ściany. Renoma rośnie.'; } addRep(s, -2); return 'Kamera najechała na krzywy narożnik.'; }],
-        ['Nie teraz', () => 'Pojechali kręcić reportaż o dziurach w drodze.']] },
-    paczki: { w: 0.9, c: (s) => s.workers.length > 2, t: 'Ekipa ma ochotę na pączki',
-      x: () => 'Ktoś wspomniał o pączkach i od rana nikt nie mówi o niczym innym.',
-      o: [['Pączki dla wszystkich', (s) => { const c = s.workers.length * 40; pay(s, c, 'other'); s.workers.forEach((w) => { w.morale = clamp(w.morale + 9, 0, 100); }); return 'Koszt ' + money(c) + ', a morale jak po wypłacie.'; }],
-        ['Pączki po fajrancie', (s) => { s.workers.forEach((w) => { w.morale = clamp(w.morale - 3, 0, 100); }); return 'Westchnienia słychać było na trzeciej działce.'; }]] },
-    odkup: { w: 1, lot: (p) => p.land && p.st !== 'site', t: 'Ktoś chce Twoją działkę',
-      x: (s) => { const p = lot(s); return p ? 'Deweloper z Warszawy chce odkupić działkę ' + (p.id + 1) + ' (' + DIST[p.d || 0].n + ') za ' + money(round(landValue(s, p) * 1.35, 1000)) + '. Płaci od ręki.' : 'Deweloper zrezygnował.'; },
-      o: [['Sprzedaj', (s) => { const p = lot(s); if (!p || !p.land) return 'Temat upadł.'; const v = round(landValue(s, p) * 1.35, 1000); earn(s, v); p.land = false; emit('plot', { plot: p.id }); return 'Działka sprzedana za ' + money(v) + '.'; }],
-        ['Zostawiam sobie', () => 'Deweloper obiecał, że jeszcze zadzwoni.']] },
-    radny: { w: 0.8, c: (s) => { const D = DIST[s.distOpen]; return !!D && s.level >= Math.max(2, D.lvl - 1) && s.level < D.lvl + 1; }, t: 'Miasto szuka partnera',
-      x: (s) => { const D = DIST[s.distOpen]; return D ? 'Urząd chce szybciej uzbroić teren pod dzielnicę ' + D.n + '. Jeśli firma dołoży ' + money(round(D.cost * 0.6, 1000)) + ' do drogi i kanalizacji, plan przejdzie na najbliższej sesji.' : 'Urząd wycofał ogłoszenie.'; },
-      o: [['Dokładamy się', (s) => { const D = DIST[s.distOpen]; if (!D) return 'Wszystko jest już otwarte.'; const c = round(D.cost * 0.6, 1000); if (s.cash < c) return 'Za mało gotówki. Miasto poczeka na budżet.'; pay(s, c, 'other'); addRep(s, 2); openDistrict(s, s.distOpen, true); return 'Uchwała przeszła. Grunty w tej dzielnicy będą dla Ciebie o 30% tańsze.'; }],
-        ['Nie teraz', () => 'Urząd poczeka na pieniądze z budżetu.']] },
-    najemca: { w: 0.9, lot: (p) => p.own && p.st === 'built', t: 'Telefon od najemcy',
-      x: (s) => { const p = lot(s); return 'W budynku ' + (p ? TYPE[p.type].n.toLowerCase() + ' na działce ' + (p.id + 1) : '') + ' pękła rura i zalało dwa mieszkania. Najemcy czekają na decyzję.'; },
-      o: [['Remont od ręki', (s) => { const p = lot(s), c = p ? round(2000 + ownRent(s, p) * 4, 100) : 2000; pay(s, c, 'other'); addRep(s, 1); return 'Hydraulik i malarz za ' + money(c) + '. Najemcy polecają Cię znajomym.'; }],
-        ['Niech poczekają', (s) => { const p = lot(s); if (p) p.q = Math.max(30, p.q - 6); addRep(s, -3); return 'Grzyb na ścianie obniżył wartość budynku, a opinia poszła w świat.'; }]] },
-    boom: { w: 0.6, c: (s) => s.level >= 2 && s.market < 1.15, t: 'Tanieją kredyty',
-      x: () => 'Banki obniżyły marże. Ludzie ruszyli kupować mieszkania i domy.',
-      o: [['Dobra wiadomość', (s) => { s.market = clamp(s.market + 0.08, 0.82, 1.22); return 'Ceny nieruchomości rosną. Twoje grunty i budynki są warte więcej.'; }]] },
-    kryzys: { w: 0.5, c: (s) => s.level >= 4 && s.day > 200 && !(s.crisis > s.day - 120), t: 'Kryzys na rynku',
-      x: () => 'Banki zakręciły kurek. Ceny nieruchomości lecą, a inwestorzy na dwa miesiące wstrzymują nowe zlecenia.',
-      o: [['Zaciskamy pasa', (s) => { s.market = clamp(s.market - 0.16, 0.82, 1.22); s.crisis = s.day + 60; return 'Mniej zleceń i tańsze grunty. Kto ma gotówkę, kupuje teraz okazyjnie.'; }]] },
-    inflacja: { w: 0.5, c: (s) => s.level >= 4 && !(s.infl > s.day - 60), t: 'Drożeją materiały',
-      x: () => 'Huty i cementownie zapowiadają podwyżki. Przez półtora miesiąca materiały będą wyraźnie droższe.',
-      o: [['Rozumiem', (s) => { s.infl = s.day + 45; return 'Ceny będą rosły z dnia na dzień. Kto ma pełny magazyn, ten zyska.'; }]] },
-    strajk: { w: 0.6, c: (s) => s.workers.length >= 15, t: 'Związek zawodowy stawia warunki',
-      x: () => 'Ekipy chcą podwyżki o 8%. Bez porozumienia jutro staną wszystkie budowy.',
-      o: [['Podwyżka 8% dla wszystkich', (s) => { s.workers.forEach((w) => { w.wage = round(w.wage * 1.08, 5); w.morale = clamp(w.morale + 15, 0, 100); }); return 'Porozumienie podpisane, ekipy zadowolone.'; }],
-        ['Negocjuj 4%', (s) => { s.workers.forEach((w) => { w.wage = round(w.wage * 1.04, 5); }); if (rnd(s) < 0.5) return 'Kompromis przyjęty.'; s.projects.forEach((p) => { p.halt = Math.max(p.halt, s.day + 2); }); s.workers.forEach((w) => { w.morale = clamp(w.morale - 8, 0, 100); }); return 'Część ekip i tak strajkowała przez dwa dni.'; }],
-        ['Odmów', (s) => { s.projects.forEach((p) => { p.halt = Math.max(p.halt, s.day + 4); }); s.workers.forEach((w) => { w.morale = clamp(w.morale - 20, 0, 100); }); addRep(s, -3); return 'Cztery dni strajku, a o firmie piszą gazety.'; }]] },
-    skarbowka: { w: 0.5, c: (s) => s.cash > 3e6, t: 'Kontrola skarbowa',
-      x: () => 'Urząd skarbowy chce przejrzeć faktury z ostatnich trzech lat.',
-      o: [['Pełna współpraca', (s) => { if (rnd(s) < 0.65) return 'Wszystko się zgadza. Kontrolerzy wyszli po tygodniu.'; const f = round(s.cash * 0.012, 1000); pay(s, f, 'other'); return 'Kilka faktur bez pokrycia. Dopłata ' + money(f) + '.'; }],
-        ['Wynajmij kancelarię', (s) => { const f = round(Math.min(s.cash * 0.005, 600000), 1000); pay(s, f, 'other'); return 'Kancelaria kosztowała ' + money(f) + ', kontrola bez uwag.'; }]] },
-    kupiec: { w: 0.8, lot: (p) => p.own && p.st === 'built' && TYPE[p.type].lvl >= 3, t: 'Fundusz chce kupić budynek',
-      x: (s) => { const p = lot(s); return p ? 'Zagraniczny fundusz oferuje ' + money(round(ownValue(s, p) * 1.3, 1000)) + ' za ' + TYPE[p.type].n.toLowerCase() + ' na działce ' + (p.id + 1) + '. To 30% ponad wycenę.' : 'Fundusz się wycofał.'; },
-      o: [['Sprzedaj', (s) => { const p = lot(s); if (!p || !p.own) return 'Temat upadł.'; const v = round(ownValue(s, p) * 1.3, 1000); earn(s, v); p.own = false; emit('plot', { plot: p.id }); return 'Sprzedane za ' + money(v) + '.'; }],
-        ['Nie sprzedaję', () => 'Fundusz zostawił wizytówkę.']] },
-    koncert: { w: 1.2, c: (s) => s.plots.some((p) => p.mega === 'arena' && p.st === 'built' && p.own), t: 'Wielka gwiazda w hali',
-      x: () => 'Agencja proponuje koncert światowej gwiazdy. Możesz zorganizować go sam albo wynająć halę.',
-      o: [['Organizujemy sami (600 000 zł)', (s) => { pay(s, 600000, 'other'); const v = round(rr(s, 0.2, 2.6) * 1e6, 10000); earn(s, v); addRep(s, 2); return v > 600000 ? 'Komplet publiczności! Wpływy ' + money(v) + '.' : 'Połowa sali pusta. Wpływy tylko ' + money(v) + '.'; }],
-        ['Wynajmij halę (+400 000 zł)', (s) => { earn(s, 400000); return 'Pewne 400 000 zł bez ryzyka.'; }]] },
-    mecz: { w: 1, c: (s) => megaBuilt(s, 'stadion'), t: 'Derby na stadionie',
-      x: () => 'Całe miasto żyje meczem. Klub proponuje Twoje logo na bandach.',
-      o: [['Wykup bandy (250 000 zł)', (s) => { pay(s, 250000, 'other'); addRep(s, 4); return 'Logo w telewizji, renoma rośnie.'; }],
-        ['Nie tym razem', (s) => { const m = matchScore(s); return (m.r > 0 ? 'Wygrali ' : m.r ? 'Przegrali ' : 'Zremisowali ') + m.t + ', ale bez Twojego logo.'; }]] },
+        if (m.r > 0) { addRep(s, 4); return _f('Wydatek {0}. Juniorzy wygrali {1}, renoma rośnie.', money(c), m.t); }
+        return m.r ? _f('Wydatek {0}. Juniorzy przegrali {1}. Kibice ledwo zauważyli logo, renoma bez zmian.', money(c), m.t) : _f('Wydatek {0}. Juniorzy zremisowali {1}. Kibice ledwo zauważyli logo, renoma bez zmian.', money(c), m.t); }],
+        [_('Odmów grzecznie'), () => _('Prezes poszedł do piekarni.')]] },
+    promo: { w: 1.1, c: (s) => capacity(s) - stockVol(s) > 60, t: _('Wyprzedaż w hurtowni'),
+      x: () => _('Hurtownia czyści plac: pustaki i cegła 40% taniej, do wzięcia od ręki.'),
+      o: [[_('Bierz, ile wejdzie (do 60 palet)'), (s) => { const q = Math.floor(Math.min(60, (capacity(s) - stockVol(s)) / 1.5)), c = q * s.price.cegla * 0.6; if (q < 1) return _('Magazyn jest pełny, okazja przepadła.'); if (s.cash < c) return _('Za mało gotówki, okazja uciekła.'); pay(s, c, 'mat'); s.stock.cegla += q; return _f('{0} za {1}.', q + ' ' + Lang.plural(q, ['paleta', 'palety', 'palet'], ['pallet', 'pallets'], ['Palette', 'Paletten']), money(c)); }], // i18n-skip odmiana
+        [_('Nie potrzebuję'), () => _('Wzięła konkurencja.')]] },
+    niewypal: { w: 0.5, site: (p) => p.stages.some((x) => x.k === 'ziemne' && x.done < 1), t: _('Niewypał w wykopie'),
+      x: () => _('Łyżka koparki zadzwoniła o coś metalowego. Z lotkami.'),
+      o: [[_('Ewakuacja i saperzy'), (s) => { const p = site(s); if (p) { p.halt = s.day + 2; p.deadline += 2; } addRep(s, 1); return _('Saperzy zabrali pamiątkę. Termin przesunięty o dwa dni.'); }]] },
+    rura: { w: 1, site: (p) => activeStages(p).some((i) => ['ziemne', 'fund'].includes(p.stages[i].k)), t: _('Pęknięta rura'),
+      x: () => _('Na mapie jej nie było. Teraz jest fontanna.'),
+      o: [[_('Pogotowie wodociągowe'), (s) => { const c = 4500 + 1500 * s.level; pay(s, c, 'other'); return _f('Naprawione w godzinę za {0}.', money(c)); }],
+        [_('Naprawimy sami'), (s) => { const p = site(s); if (p) p.halt = s.day + 1.5; return _('Półtora dnia w kaloszach, ale za darmo.'); }]] },
+    tv: { w: 0.7, site: (p) => projProgress(p) > 0.3, t: _('Telewizja na budowie'),
+      x: () => _('Lokalna stacja chce nakręcić materiał o Twojej firmie.'),
+      o: [[_('Zapraszamy'), (s) => { const p = site(s), q = p && p.qw ? p.q / p.qw : 60; if (q + rr(s, -8, 8) > 72) { addRep(s, 5); return _('Piękne ujęcia, równe ściany. Renoma rośnie.'); } addRep(s, -2); return _('Kamera najechała na krzywy narożnik.'); }],
+        [_('Nie teraz'), () => _('Pojechali kręcić reportaż o dziurach w drodze.')]] },
+    paczki: { w: 0.9, c: (s) => s.workers.length > 2, t: _('Ekipa ma ochotę na pączki'),
+      x: () => _('Ktoś wspomniał o pączkach i od rana nikt nie mówi o niczym innym.'),
+      o: [[_('Pączki dla wszystkich'), (s) => { const c = s.workers.length * 40; pay(s, c, 'other'); s.workers.forEach((w) => { w.morale = clamp(w.morale + 9, 0, 100); }); return _f('Koszt {0}, a morale jak po wypłacie.', money(c)); }],
+        [_('Pączki po fajrancie'), (s) => { s.workers.forEach((w) => { w.morale = clamp(w.morale - 3, 0, 100); }); return _('Westchnienia słychać było na trzeciej działce.'); }]] },
+    odkup: { w: 1, lot: (p) => p.land && p.st !== 'site', t: _('Ktoś chce Twoją działkę'),
+      x: (s) => { const p = lot(s); return p ? _f('Deweloper z Warszawy chce odkupić działkę {0} ({1}) za {2}. Płaci od ręki.', p.id + 1, DIST[p.d || 0].n, money(round(landValue(s, p) * 1.35, 1000))) : _('Deweloper zrezygnował.'); },
+      o: [[_('Sprzedaj'), (s) => { const p = lot(s); if (!p || !p.land) return _('Temat upadł.'); const v = round(landValue(s, p) * 1.35, 1000); earn(s, v); p.land = false; emit('plot', { plot: p.id }); return _f('Działka sprzedana za {0}.', money(v)); }],
+        [_('Zostawiam sobie'), () => _('Deweloper obiecał, że jeszcze zadzwoni.')]] },
+    radny: { w: 0.8, c: (s) => { const D = DIST[s.distOpen]; return !!D && s.level >= Math.max(2, D.lvl - 1) && s.level < D.lvl + 1; }, t: _('Miasto szuka partnera'),
+      x: (s) => { const D = DIST[s.distOpen]; return D ? _f('Urząd chce szybciej uzbroić teren pod dzielnicę {0}. Jeśli firma dołoży {1} do drogi i kanalizacji, plan przejdzie na najbliższej sesji.', D.n, money(round(D.cost * 0.6, 1000))) : _('Urząd wycofał ogłoszenie.'); },
+      o: [[_('Dokładamy się'), (s) => { const D = DIST[s.distOpen]; if (!D) return _('Wszystko jest już otwarte.'); const c = round(D.cost * 0.6, 1000); if (s.cash < c) return _('Za mało gotówki. Miasto poczeka na budżet.'); pay(s, c, 'other'); addRep(s, 2); openDistrict(s, s.distOpen, true); return _('Uchwała przeszła. Grunty w tej dzielnicy będą dla Ciebie o 30% tańsze.'); }],
+        [_('Nie teraz'), () => _('Urząd poczeka na pieniądze z budżetu.')]] },
+    najemca: { w: 0.9, lot: (p) => p.own && p.st === 'built', t: _('Telefon od najemcy'),
+      x: (s) => { const p = lot(s); return p ? _f('W budynku {0} na działce {1} pękła rura i zalało dwa mieszkania. Najemcy czekają na decyzję.', Lang.lc(TYPE[p.type].n), p.id + 1) : _('W budynku pękła rura i zalało dwa mieszkania. Najemcy czekają na decyzję.'); },
+      o: [[_('Remont od ręki'), (s) => { const p = lot(s), c = p ? round(2000 + ownRent(s, p) * 4, 100) : 2000; pay(s, c, 'other'); addRep(s, 1); return _f('Hydraulik i malarz za {0}. Najemcy polecają Cię znajomym.', money(c)); }],
+        [_('Niech poczekają'), (s) => { const p = lot(s); if (p) p.q = Math.max(30, p.q - 6); addRep(s, -3); return _('Grzyb na ścianie obniżył wartość budynku, a opinia poszła w świat.'); }]] },
+    boom: { w: 0.6, c: (s) => s.level >= 2 && s.market < 1.15, t: _('Tanieją kredyty'),
+      x: () => _('Banki obniżyły marże. Ludzie ruszyli kupować mieszkania i domy.'),
+      o: [[_('Dobra wiadomość'), (s) => { s.market = clamp(s.market + 0.08, 0.82, 1.22); return _('Ceny nieruchomości rosną. Twoje grunty i budynki są warte więcej.'); }]] },
+    kryzys: { w: 0.5, c: (s) => s.level >= 4 && s.day > 200 && !(s.crisis > s.day - 120), t: _('Kryzys na rynku'),
+      x: () => _('Banki zakręciły kurek. Ceny nieruchomości lecą, a inwestorzy na dwa miesiące wstrzymują nowe zlecenia.'),
+      o: [[_('Zaciskamy pasa'), (s) => { s.market = clamp(s.market - 0.16, 0.82, 1.22); s.crisis = s.day + 60; return _('Mniej zleceń i tańsze grunty. Kto ma gotówkę, kupuje teraz okazyjnie.'); }]] },
+    inflacja: { w: 0.5, c: (s) => s.level >= 4 && !(s.infl > s.day - 60), t: _('Drożeją materiały'),
+      x: () => _('Huty i cementownie zapowiadają podwyżki. Przez półtora miesiąca materiały będą wyraźnie droższe.'),
+      o: [[_('Rozumiem'), (s) => { s.infl = s.day + 45; return _('Ceny będą rosły z dnia na dzień. Kto ma pełny magazyn, ten zyska.'); }]] },
+    strajk: { w: 0.6, c: (s) => s.workers.length >= 15, t: _('Związek zawodowy stawia warunki'),
+      x: () => _('Ekipy chcą podwyżki o 8%. Bez porozumienia jutro staną wszystkie budowy.'),
+      o: [[_('Podwyżka 8% dla wszystkich'), (s) => { s.workers.forEach((w) => { w.wage = round(w.wage * 1.08, 5); w.morale = clamp(w.morale + 15, 0, 100); }); return _('Porozumienie podpisane, ekipy zadowolone.'); }],
+        [_('Negocjuj 4%'), (s) => { s.workers.forEach((w) => { w.wage = round(w.wage * 1.04, 5); }); if (rnd(s) < 0.5) return _('Kompromis przyjęty.'); s.projects.forEach((p) => { p.halt = Math.max(p.halt, s.day + 2); }); s.workers.forEach((w) => { w.morale = clamp(w.morale - 8, 0, 100); }); return _('Część ekip i tak strajkowała przez dwa dni.'); }],
+        [_('Odmów'), (s) => { s.projects.forEach((p) => { p.halt = Math.max(p.halt, s.day + 4); }); s.workers.forEach((w) => { w.morale = clamp(w.morale - 20, 0, 100); }); addRep(s, -3); return _('Cztery dni strajku, a o firmie piszą gazety.'); }]] },
+    skarbowka: { w: 0.5, c: (s) => s.cash > 3e6, t: _('Kontrola skarbowa'),
+      x: () => _('Urząd skarbowy chce przejrzeć faktury z ostatnich trzech lat.'),
+      o: [[_('Pełna współpraca'), (s) => { if (rnd(s) < 0.65) return _('Wszystko się zgadza. Kontrolerzy wyszli po tygodniu.'); const f = round(s.cash * 0.012, 1000); pay(s, f, 'other'); return _f('Kilka faktur bez pokrycia. Dopłata {0}.', money(f)); }],
+        [_('Wynajmij kancelarię'), (s) => { const f = round(Math.min(s.cash * 0.005, 600000), 1000); pay(s, f, 'other'); return _f('Kancelaria kosztowała {0}, kontrola bez uwag.', money(f)); }]] },
+    kupiec: { w: 0.8, lot: (p) => p.own && p.st === 'built' && TYPE[p.type].lvl >= 3, t: _('Fundusz chce kupić budynek'),
+      x: (s) => { const p = lot(s); return p ? _f('Zagraniczny fundusz oferuje {0} za {1} na działce {2}. To 30% ponad wycenę.', money(round(ownValue(s, p) * 1.3, 1000)), Lang.lc(TYPE[p.type].n), p.id + 1) : _('Fundusz się wycofał.'); },
+      o: [[_('Sprzedaj'), (s) => { const p = lot(s); if (!p || !p.own) return _('Temat upadł.'); const v = round(ownValue(s, p) * 1.3, 1000); earn(s, v); p.own = false; emit('plot', { plot: p.id }); return _f('Sprzedane za {0}.', money(v)); }],
+        [_('Nie sprzedaję'), () => _('Fundusz zostawił wizytówkę.')]] },
+    koncert: { w: 1.2, c: (s) => s.plots.some((p) => p.mega === 'arena' && p.st === 'built' && p.own), t: _('Wielka gwiazda w hali'),
+      x: () => _('Agencja proponuje koncert światowej gwiazdy. Możesz zorganizować go sam albo wynająć halę.'),
+      o: [[_f('Organizujemy sami ({0})', money(600000)), (s) => { pay(s, 600000, 'other'); const v = round(rr(s, 0.2, 2.6) * 1e6, 10000); earn(s, v); addRep(s, 2); return v > 600000 ? _f('Komplet publiczności! Wpływy {0}.', money(v)) : _f('Połowa sali pusta. Wpływy tylko {0}.', money(v)); }],
+        [_f('Wynajmij halę (+{0})', money(400000)), (s) => { earn(s, 400000); return _f('Pewne {0} bez ryzyka.', money(400000)); }]] },
+    mecz: { w: 1, c: (s) => megaBuilt(s, 'stadion'), t: _('Derby na stadionie'),
+      x: () => _('Całe miasto żyje meczem. Klub proponuje Twoje logo na bandach.'),
+      o: [[_f('Wykup bandy ({0})', money(250000)), (s) => { pay(s, 250000, 'other'); addRep(s, 4); return _('Logo w telewizji, renoma rośnie.'); }],
+        [_('Nie tym razem'), (s) => { const m = matchScore(s); return m.r > 0 ? _f('Wygrali {0}, ale bez Twojego logo.', m.t) : m.r ? _f('Przegrali {0}, ale bez Twojego logo.', m.t) : _f('Zremisowali {0}, ale bez Twojego logo.', m.t); }]] },
     // rywal: te dwa wydarzenia uruchamiają tylko contest() i nemesis(), dlatego waga 0
-    licytacja: { w: 0, t: 'Licytacja o działkę',
-      x: (s) => { const p = lot(s), B = boss(s); return p && B ? B.n + ' (' + s.nem.f + ') też chce działkę ' + (p.id + 1) + ', ' + DIST[p.d || 0].n + ', i podbija cenę. Na początku było ' + money(s.event.base) + '.' : 'Sprzedający zmienił zdanie.'; },
-      o: [[(s) => 'Daj o 20% więcej: ' + money(round((s.event.base || 0) * 1.2, 1000)) + ' (szansa pół na pół)', (s) => auction(s, 1.2)],
-        [(s) => 'Przebij wszystko: ' + money(round((s.event.base || 0) * 1.4, 1000)) + ' (działka na pewno Twoja)', (s) => auction(s, 1.4)],
-        ['Odpuść', (s) => auction(s, 0)]] },
-    zaklad: { w: 0, t: 'Zakład: kto pierwszy',
-      x: (s) => { const p = site(s), B = boss(s); return p && B ? B.n + ' (' + s.nem.f + ') zaczyna taką samą budowę jak Twoja: ' + TYPE[p.type].n.toLowerCase() + '. Proponuje zakład o ' + money(s.event.stake) + '. Kto pierwszy skończy, ten bierze pieniądze.' : 'Konkurencja się rozmyśliła.'; },
-      o: [['Zakład stoi', (s) => (startBet(s) ? 'Uścisk dłoni i do roboty. Postęp obu budów widać w karcie celu. Pomogą brygadzista, wysoka ważność budowy i nadgodziny.' : 'Temat upadł.')],
-        ['Nie bawię się w zakłady', () => 'W branży mówią, że to rozsądek. Albo strach.']] },
-    fpodkup: { w: 0.8, c: (s) => s.nem && s.fore.length > 0, t: 'Rywal kusi brygadzistę',
-      x: (s) => { const f = topFore(s), B = boss(s); return f && B ? B.n + ' proponuje dużo lepszą pensję. ' + f.n + ' pyta, co Ty na to.' : 'Ktoś dzwonił do Twoich ludzi, ale się rozłączył.'; },
-      o: [['Podnieś pensję o 25%', (s) => { const f = topFore(s); if (!f) return 'Temat upadł.'; f.wage = round(f.wage * 1.25, 10); return f.n + ' zostaje. Nowa stawka: ' + money(f.wage) + ' dziennie.'; }],
-        ['Zaufaj, że zostanie', (s) => { const f = topFore(s); if (!f) return 'Temat upadł.'; if (rnd(s) < 0.6) return f.n + ' odmawia rywalowi. Atmosfera w firmie jest ważniejsza.'; s.fore = s.fore.filter((x) => x !== f); return f.n + ' przechodzi do konkurencji.'; }]] },
+    licytacja: { w: 0, t: _('Licytacja o działkę'),
+      x: (s) => { const p = lot(s), B = boss(s); return p && B ? _f('{0} ({1}) też chce działkę {2}, {3}, i podbija cenę. Na początku było {4}.', B.n, s.nem.f, p.id + 1, DIST[p.d || 0].n, money(s.event.base)) : _('Sprzedający zmienił zdanie.'); },
+      o: [[(s) => _f('Daj o 20% więcej: {0} (szansa pół na pół)', money(round((s.event.base || 0) * 1.2, 1000))), (s) => auction(s, 1.2)],
+        [(s) => _f('Przebij wszystko: {0} (działka na pewno Twoja)', money(round((s.event.base || 0) * 1.4, 1000))), (s) => auction(s, 1.4)],
+        [_('Odpuść'), (s) => auction(s, 0)]] },
+    zaklad: { w: 0, t: _('Zakład: kto pierwszy'),
+      x: (s) => { const p = site(s), B = boss(s); return p && B ? _f('{0} ({1}) zaczyna taką samą budowę jak Twoja: {2}. Proponuje zakład o {3}. Kto pierwszy skończy, ten bierze pieniądze.', B.n, s.nem.f, Lang.lc(TYPE[p.type].n), money(s.event.stake)) : _('Konkurencja się rozmyśliła.'); },
+      o: [[_('Zakład stoi'), (s) => (startBet(s) ? _('Uścisk dłoni i do roboty. Postęp obu budów widać w karcie celu. Pomogą brygadzista, wysoka ważność budowy i nadgodziny.') : _('Temat upadł.'))],
+        [_('Nie bawię się w zakłady'), () => _('W branży mówią, że to rozsądek. Albo strach.')]] },
+    fpodkup: { w: 0.8, c: (s) => s.nem && s.fore.length > 0, t: _('Rywal kusi brygadzistę'),
+      x: (s) => { const f = topFore(s), B = boss(s); return f && B ? _f('{0} proponuje dużo lepszą pensję. {1} pyta, co Ty na to.', B.n, f.n) : _('Ktoś dzwonił do Twoich ludzi, ale się rozłączył.'); },
+      o: [[_('Podnieś pensję o 25%'), (s) => { const f = topFore(s); if (!f) return _('Temat upadł.'); f.wage = round(f.wage * 1.25, 10); return _f('{0} zostaje. Nowa stawka: {1} dziennie.', f.n, money(f.wage)); }],
+        [_('Zaufaj, że zostanie'), (s) => { const f = topFore(s); if (!f) return _('Temat upadł.'); if (rnd(s) < 0.6) return _f('{0} odmawia rywalowi. Atmosfera w firmie jest ważniejsza.', f.n); s.fore = s.fore.filter((x) => x !== f); return _f('{0} przechodzi do konkurencji.', f.n); }]] },
     // wydarzenia tylko w wybranych miastach
-    sztorm: { w: 1.6, c: (s) => s.city === 'jantar' && s.projects.length > 0, t: 'Sztorm nad miastem',
-      x: () => 'Wieje tak, że mewy chodzą pieszo. Żurawie i rusztowania są w niebezpieczeństwie.',
-      o: [['Zabezpiecz i przerwij pracę na 2 dni', (s) => { s.projects.forEach((p) => { p.halt = Math.max(p.halt, s.day + 2); p.deadline += 1; }); return 'Dwa dni ciszy na budowach, ale nic nie odleciało.'; }],
-        ['Pracujemy dalej', (s) => { if (rnd(s) < 0.45) return 'Wiatr ucichł nad ranem. Udało się.'; const c = 15000 * s.level * s.level; pay(s, c, 'other'); addRep(s, -2); return 'Rusztowanie wylądowało na promenadzie. Szkody: ' + money(c) + '.'; }]] },
-    halny: { w: 1.4, c: (s) => s.city === 'gorzyca', site: (p) => projProgress(p) > 0.15 && p.stages.some((x) => x.k === 'dach' && x.done < 1), t: 'Halny',
-      x: () => 'Z gór schodzi halny. Meteorolodzy radzą przywiązać wszystko, co nie jest przykręcone.',
-      o: [['Zabezpiecz budowę', (s) => { const c = 4000 * s.level; pay(s, c, 'other'); return 'Liny i siatki kosztowały ' + money(c) + '. Wszystko stoi.'; }],
-        ['Zaryzykuj', (s) => { const p = site(s); if (!p || rnd(s) < 0.5) return 'Halny przeszedł bokiem.'; p.halt = s.day + 4; return 'Wiatr porozrzucał materiały po całej dolinie. Cztery dni zbierania.'; }]] },
-    tapniecie: { w: 1.6, c: (s) => s.city === 'weglowice', lot: (p) => p.own && p.st === 'built' && !p.mega, t: 'Tąpnięcie',
-      x: (s) => { const p = lot(s); return 'Pod miastem osiadł stary chodnik. ' + (p && p.type ? TYPE[p.type].n + ' na działce ' + (p.id + 1) + ': pęknięcia na ścianach.' : 'Na szczęście skończyło się na strachu.'); },
-      o: [['Napraw od razu', (s) => { const p = lot(s); if (!p || !p.type) return 'Nie ma czego naprawiać.'; const c = round(ownValue(s, p) * 0.03 + 3000, 1000); pay(s, c, 'other'); return 'Kotwy i nowe tynki za ' + money(c) + '. Ani śladu.'; }],
-        ['Złóż wniosek do kopalni', (s) => { const p = lot(s); if (!p || !p.type) return 'Nie ma czego zgłaszać.'; if (rnd(s) < 0.5) return 'Kopalnia uznała szkodę i naprawiła budynek na swój koszt.'; p.q = Math.max(30, p.q - 12); return 'Kopalnia twierdzi, że to wina dżdżownic. Jakość budynku spadła.'; }]] },
+    sztorm: { w: 1.6, c: (s) => s.city === 'jantar' && s.projects.length > 0, t: _('Sztorm nad miastem'),
+      x: () => _('Wieje tak, że mewy chodzą pieszo. Żurawie i rusztowania są w niebezpieczeństwie.'),
+      o: [[_('Zabezpiecz i przerwij pracę na 2 dni'), (s) => { s.projects.forEach((p) => { p.halt = Math.max(p.halt, s.day + 2); p.deadline += 1; }); return _('Dwa dni ciszy na budowach, ale nic nie odleciało.'); }],
+        [_('Pracujemy dalej'), (s) => { if (rnd(s) < 0.45) return _('Wiatr ucichł nad ranem. Udało się.'); const c = 15000 * s.level * s.level; pay(s, c, 'other'); addRep(s, -2); return _f('Rusztowanie wylądowało na promenadzie. Szkody: {0}.', money(c)); }]] },
+    halny: { w: 1.4, c: (s) => s.city === 'gorzyca', site: (p) => projProgress(p) > 0.15 && p.stages.some((x) => x.k === 'dach' && x.done < 1), t: _('Halny'),
+      x: () => _('Z gór schodzi halny. Meteorolodzy radzą przywiązać wszystko, co nie jest przykręcone.'),
+      o: [[_('Zabezpiecz budowę'), (s) => { const c = 4000 * s.level; pay(s, c, 'other'); return _f('Liny i siatki kosztowały {0}. Wszystko stoi.', money(c)); }],
+        [_('Zaryzykuj'), (s) => { const p = site(s); if (!p || rnd(s) < 0.5) return _('Halny przeszedł bokiem.'); p.halt = s.day + 4; return _('Wiatr porozrzucał materiały po całej dolinie. Cztery dni zbierania.'); }]] },
+    tapniecie: { w: 1.6, c: (s) => s.city === 'weglowice', lot: (p) => p.own && p.st === 'built' && !p.mega, t: _('Tąpnięcie'),
+      x: (s) => { const p = lot(s); return _('Pod miastem osiadł stary chodnik.') + ' ' + (p && p.type ? _f('{0} na działce {1}: pęknięcia na ścianach.', TYPE[p.type].n, p.id + 1) : _('Na szczęście skończyło się na strachu.')); },
+      o: [[_('Napraw od razu'), (s) => { const p = lot(s); if (!p || !p.type) return _('Nie ma czego naprawiać.'); const c = round(ownValue(s, p) * 0.03 + 3000, 1000); pay(s, c, 'other'); return _f('Kotwy i nowe tynki za {0}. Ani śladu.', money(c)); }],
+        [_('Złóż wniosek do kopalni'), (s) => { const p = lot(s); if (!p || !p.type) return _('Nie ma czego zgłaszać.'); if (rnd(s) < 0.5) return _('Kopalnia uznała szkodę i naprawiła budynek na swój koszt.'); p.q = Math.max(30, p.q - 12); return _('Kopalnia twierdzi, że to wina dżdżownic. Jakość budynku spadła.'); }]] },
   };
   const topFore = (s) => s.fore.slice().sort((a, b) => b.lvl - a.lvl || a.id - b.id)[0] || null;
   const lot = (s) => (s.event && s.event.lot !== undefined ? s.plots[s.event.lot] : null);
@@ -1439,34 +1449,34 @@
   // ---------- cele ----------
   // id pozwala dopisywać cele w środku listy bez psucia starych zapisów
   const GOALS = [
-    { id: 'umowa', t: 'Podpisz pierwszą umowę', h: 'Otwórz Zlecenia i wybierz ofertę. Dostaniesz 20% zaliczki.', c: (s) => s.projects.length + s.done > 0, r: 5000 },
-    { id: 'piec', t: 'Zatrudnij piątą osobę', h: 'Brakuje instalatora, a fachowiec pracuje ponad dwa razy szybciej niż pomocnik.', c: (s) => s.workers.length >= 5, r: 5000 },
-    { id: 'oddaj', t: 'Oddaj pierwszą budowę', h: 'Pilnuj terminu. Kliknij plac, aby zobaczyć etapy.', c: (s) => s.done >= 1, r: 10000 },
-    { id: 'dwie', t: 'Prowadź dwie budowy naraz', h: 'Gdy murarze kończą na jednej, od razu przechodzą na drugą.', c: (s) => s.projects.length >= 2, r: 8000 },
-    { id: 'lvl2', t: 'Awansuj na poziom 2', h: 'Doświadczenie dostajesz za każdy oddany budynek.', c: (s) => s.level >= 2, r: 15000 },
-    { id: 'koparka', t: 'Kup własną koparkę', h: 'Wynajem kosztuje 1 500 zł dziennie. Własna szybko się zwraca.', c: (s) => s.mach.some((m) => m.k === 'koparka'), r: 12000 },
-    { id: 'biuro', t: 'Rozbuduj biuro', h: 'Zakładka Firma. Każdy poziom to jedna budowa więcej.', c: (s) => s.upg.biuro >= 1, r: 15000 },
-    { id: 'wlasne', t: 'Postaw coś na własny rachunek', h: 'Kliknij wolną działkę, kup ją i zbuduj dom na sprzedaż lub wynajem.', c: (s) => s.plots.some((p) => p.own) || s.ownDone, r: 25000 },
-    { id: 'grunt', t: 'Kup działkę na zapas', h: 'Zakładka Miasto pokazuje wolne grunty. Ziemia drożeje, gdy okolica się zabudowuje.', c: (s) => s.plots.some((p) => p.land) || s.landDone, r: 12000 },
-    { id: 'renoma', t: 'Zdobądź renomę 60', h: 'Liczy się jakość i terminy. Wyższa renoma daje lepsze ceny.', c: (s) => s.rep >= 60, r: 30000 },
-    { id: 'hala', t: 'Zbuduj halę lub kamienicę', h: 'Odblokujesz je na poziomie 3. Potrzebny będzie żuraw.', c: (s) => (s.built.hala || 0) + (s.built.kamienica || 0) > 0, r: 40000 },
-    { id: 'dzielnica', t: 'Postaw budynek w nowej dzielnicy', h: 'Miasto otwiera nowe dzielnice, gdy kończą się wolne działki. Zobacz zakładkę Miasto.', c: (s) => s.plots.some((p) => p.d > 0 && p.byMe && p.st === 'built'), r: 40000 },
-    { id: 'ludzie20', t: 'Zatrudniaj 20 osób', h: 'Rozbuduj zaplecze socjalne, żeby zrobić miejsce.', c: (s) => s.workers.length >= 20, r: 50000 },
-    { id: 'przetarg', t: 'Wygraj przetarg publiczny', h: 'Szkoła czeka od poziomu 4. Cena waży 70%, renoma 30%.', c: (s) => (s.built.szkola || 0) + (s.built.szpital || 0) > 0 || s.projects.some((p) => p.type === 'szkola' || p.type === 'szpital'), r: 80000 },
-    { id: 'blok', t: 'Oddaj blok mieszkalny', h: 'Siedem pięter i sporo betonu.', c: (s) => (s.built.blok || 0) > 0, r: 120000 },
-    { id: 'mjantar', city: 'jantar', t: 'Postaw 2 hotele nad morzem', h: 'Turyści płacą tu najwięcej. Hotel odblokujesz na poziomie 4.', c: (s) => (s.built.hotel || 0) >= 2, r: 300000 },
-    { id: 'mgorzyca', city: 'gorzyca', t: 'Miej 4 domy lub wille na wynajem', h: 'W górach domy są warte o jedną czwartą więcej.', c: (s) => ownCount(s, ['dom', 'willa']) >= 4, r: 250000 },
-    { id: 'mweglowice', city: 'weglowice', t: 'Miej 3 hale lub biurowce na wynajem', h: 'Tanie grunty i przemysł to siła tego miasta.', c: (s) => ownCount(s, ['hala', 'biurowiec', 'kampus']) >= 3, r: 300000 },
-    { id: 'czynsz', t: 'Zarabiaj 4 000 zł dziennie z czynszów', h: 'Bloki i kamienice na własność dają stały dochód. Lepsza okolica to wyższy czynsz.', c: (s) => rentTotal(s) >= 4000, r: 100000 },
-    { id: 'mln5', t: 'Miej 5 mln zł na koncie', h: 'Wieżowiec pochłania gotówkę, zanim zapłaci.', c: (s) => s.cash >= 5e6, r: 150000 },
-    { id: 'wiezowiec', t: 'Zbuduj wieżowiec', h: 'Ostatni sprawdzian. Poziom 6.', c: (s) => (s.built.wiezowiec || 0) > 0, r: 1000000 },
-    { id: 'metropolia', t: 'Miasto na 12 000 mieszkańców', h: 'Każdy blok i wieża to nowi mieszkańcy. Otwórz wszystkie dzielnice.', c: (s) => population(s) >= 12000, r: 500000 },
-    { id: 'przejecie', t: 'Przejmij firmę konkurencji', h: 'Zakładka Firma, ranking firm. Dostaniesz jej budynki na wynajem i rozpoczęte budowy.', c: (s) => (s.bought || []).length > 0, r: 500000 },
-    { id: 'mega', t: 'Postaw wielką inwestycję', h: 'Tereny za obwodnicą otwierają się z ostatnią dzielnicą. Stadion i dworzec idą w przetargu, wieżę i halę budujesz sam.', c: (s) => s.plots.some((p) => p.mega && p.st === 'built' && p.byMe), r: 1000000 },
-    { id: 'top1', t: 'Zostań pierwszą firmą w regionie', h: 'Ranking liczy gotówkę, nieruchomości, grunty i sprzęt.', c: (s) => ranking(s)[0].me, r: 1500000 },
-    { id: 'wartosc', t: 'Wartość firmy 150 mln zł', h: 'Wynajem, wielkie inwestycje i przejęcia budują majątek najszybciej.', c: (s) => companyValue(s) >= 1.5e8, r: 3000000 },
-    { id: 'monopol', t: 'Przejmij całą konkurencję', h: 'Każde przejęcie to budynki i budowy rywala, ale cena rośnie z jego majątkiem.', c: (s) => activeFirms(s).length === 0, r: 5000000 },
-    { id: 'wszystkie', t: 'Wszystkie cztery wielkie inwestycje', h: 'Stadion, dworzec, wieża i hala. Miasto zapamięta Twoją firmę.', c: (s) => MEGA.every((m) => megaBuilt(s, m.type)), r: 8000000 },
+    { id: 'umowa', t: _('Podpisz pierwszą umowę'), h: _('Otwórz Zlecenia i wybierz ofertę. Dostaniesz 20% zaliczki.'), c: (s) => s.projects.length + s.done > 0, r: 5000 },
+    { id: 'piec', t: _('Zatrudnij piątą osobę'), h: _('Brakuje instalatora, a fachowiec pracuje ponad dwa razy szybciej niż pomocnik.'), c: (s) => s.workers.length >= 5, r: 5000 },
+    { id: 'oddaj', t: _('Oddaj pierwszą budowę'), h: _('Pilnuj terminu. Kliknij plac, aby zobaczyć etapy.'), c: (s) => s.done >= 1, r: 10000 },
+    { id: 'dwie', t: _('Prowadź dwie budowy naraz'), h: _('Gdy murarze kończą na jednej, od razu przechodzą na drugą.'), c: (s) => s.projects.length >= 2, r: 8000 },
+    { id: 'lvl2', t: _('Awansuj na poziom 2'), h: _('Doświadczenie dostajesz za każdy oddany budynek.'), c: (s) => s.level >= 2, r: 15000 },
+    { id: 'koparka', t: _('Kup własną koparkę'), h: _('Wynajem kosztuje 1 500 zł dziennie. Własna szybko się zwraca.'), c: (s) => s.mach.some((m) => m.k === 'koparka'), r: 12000 },
+    { id: 'biuro', t: _('Rozbuduj biuro'), h: _('Zakładka Firma. Każdy poziom to jedna budowa więcej.'), c: (s) => s.upg.biuro >= 1, r: 15000 },
+    { id: 'wlasne', t: _('Postaw coś na własny rachunek'), h: _('Kliknij wolną działkę, kup ją i zbuduj dom na sprzedaż lub wynajem.'), c: (s) => s.plots.some((p) => p.own) || s.ownDone, r: 25000 },
+    { id: 'grunt', t: _('Kup działkę na zapas'), h: _('Zakładka Miasto pokazuje wolne grunty. Ziemia drożeje, gdy okolica się zabudowuje.'), c: (s) => s.plots.some((p) => p.land) || s.landDone, r: 12000 },
+    { id: 'renoma', t: _('Zdobądź renomę 60'), h: _('Liczy się jakość i terminy. Wyższa renoma daje lepsze ceny.'), c: (s) => s.rep >= 60, r: 30000 },
+    { id: 'hala', t: _('Zbuduj halę lub kamienicę'), h: _('Odblokujesz je na poziomie 3. Potrzebny będzie żuraw.'), c: (s) => (s.built.hala || 0) + (s.built.kamienica || 0) > 0, r: 40000 },
+    { id: 'dzielnica', t: _('Postaw budynek w nowej dzielnicy'), h: _('Miasto otwiera nowe dzielnice, gdy kończą się wolne działki. Zobacz zakładkę Miasto.'), c: (s) => s.plots.some((p) => p.d > 0 && p.byMe && p.st === 'built'), r: 40000 },
+    { id: 'ludzie20', t: _('Zatrudniaj 20 osób'), h: _('Rozbuduj zaplecze socjalne, żeby zrobić miejsce.'), c: (s) => s.workers.length >= 20, r: 50000 },
+    { id: 'przetarg', t: _('Wygraj przetarg publiczny'), h: _('Szkoła czeka od poziomu 4. Cena waży 70%, renoma 30%.'), c: (s) => (s.built.szkola || 0) + (s.built.szpital || 0) > 0 || s.projects.some((p) => p.type === 'szkola' || p.type === 'szpital'), r: 80000 },
+    { id: 'blok', t: _('Oddaj blok mieszkalny'), h: _('Siedem pięter i sporo betonu.'), c: (s) => (s.built.blok || 0) > 0, r: 120000 },
+    { id: 'mjantar', city: 'jantar', t: _('Postaw 2 hotele nad morzem'), h: _('Turyści płacą tu najwięcej. Hotel odblokujesz na poziomie 4.'), c: (s) => (s.built.hotel || 0) >= 2, r: 300000 },
+    { id: 'mgorzyca', city: 'gorzyca', t: _('Miej 4 domy lub wille na wynajem'), h: _('W górach domy są warte o jedną czwartą więcej.'), c: (s) => ownCount(s, ['dom', 'willa']) >= 4, r: 250000 },
+    { id: 'mweglowice', city: 'weglowice', t: _('Miej 3 hale lub biurowce na wynajem'), h: _('Tanie grunty i przemysł to siła tego miasta.'), c: (s) => ownCount(s, ['hala', 'biurowiec', 'kampus']) >= 3, r: 300000 },
+    { id: 'czynsz', t: _('Zarabiaj 4 000 zł dziennie z czynszów'), h: _('Bloki i kamienice na własność dają stały dochód. Lepsza okolica to wyższy czynsz.'), c: (s) => rentTotal(s) >= 4000, r: 100000 },
+    { id: 'mln5', t: _('Miej 5 mln zł na koncie'), h: _('Wieżowiec pochłania gotówkę, zanim zapłaci.'), c: (s) => s.cash >= 5e6, r: 150000 },
+    { id: 'wiezowiec', t: _('Zbuduj wieżowiec'), h: _('Ostatni sprawdzian. Poziom 6.'), c: (s) => (s.built.wiezowiec || 0) > 0, r: 1000000 },
+    { id: 'metropolia', t: _('Miasto na 12 000 mieszkańców'), h: _('Każdy blok i wieża to nowi mieszkańcy. Otwórz wszystkie dzielnice.'), c: (s) => population(s) >= 12000, r: 500000 },
+    { id: 'przejecie', t: _('Przejmij firmę konkurencji'), h: _('Zakładka Firma, ranking firm. Dostaniesz jej budynki na wynajem i rozpoczęte budowy.'), c: (s) => (s.bought || []).length > 0, r: 500000 },
+    { id: 'mega', t: _('Postaw wielką inwestycję'), h: _('Tereny za obwodnicą otwierają się z ostatnią dzielnicą. Stadion i dworzec idą w przetargu, wieżę i halę budujesz sam.'), c: (s) => s.plots.some((p) => p.mega && p.st === 'built' && p.byMe), r: 1000000 },
+    { id: 'top1', t: _('Zostań pierwszą firmą w regionie'), h: _('Ranking liczy gotówkę, nieruchomości, grunty i sprzęt.'), c: (s) => ranking(s)[0].me, r: 1500000 },
+    { id: 'wartosc', t: _('Wartość firmy 150 mln zł'), h: _('Wynajem, wielkie inwestycje i przejęcia budują majątek najszybciej.'), c: (s) => companyValue(s) >= 1.5e8, r: 3000000 },
+    { id: 'monopol', t: _('Przejmij całą konkurencję'), h: _('Każde przejęcie to budynki i budowy rywala, ale cena rośnie z jego majątkiem.'), c: (s) => activeFirms(s).length === 0, r: 5000000 },
+    { id: 'wszystkie', t: _('Wszystkie cztery wielkie inwestycje'), h: _('Stadion, dworzec, wieża i hala. Miasto zapamięta Twoją firmę.'), c: (s) => MEGA.every((m) => megaBuilt(s, m.type)), r: 8000000 },
   ];
   const OLD_GOALS = ['umowa', 'piec', 'oddaj', 'dwie', 'lvl2', 'koparka', 'biuro', 'wlasne', 'renoma', 'hala', 'ludzie20', 'przetarg', 'blok', 'mln5', 'wiezowiec'];
   const goalOf = (s) => GOALS.find((g) => !s.gdone.includes(g.id) && (!g.city || g.city === s.city)) || null;
@@ -1475,7 +1485,7 @@
     const g = goalOf(s);
     if (g && g.c(s)) {
       s.gdone.push(g.id); s.goal = s.gdone.length; earn(s, g.r);
-      note(s, 'Cel wykonany: ' + g.t + '. Nagroda ' + money(g.r) + '.', 'gold');
+      note(s, _f('Cel wykonany: {0}. Nagroda {1}.', g.t, money(g.r)), 'gold');
       emit('goal', {});
     }
   }
@@ -1489,7 +1499,7 @@
     if (s.auto.hire === undefined) { s.auto.hire = false; s.auto.serw = false; }
     if (!s.fans) s.fans = [];
     if (!s.badges) s.badges = {};
-    if (!s.chron) { s.chron = []; chron(s, 'Kronika firmy założona.'); }
+    if (!s.chron) { s.chron = []; chron(s, _('Kronika firmy założona.')); }
     s.plots.forEach((p) => { if (p.mega) p.d = 99; });
     if (!s.city) { s.city = 'debowiec'; s.perks = {}; s.legacy = []; if (s.day > 5) s.news = 1; }
     if (!s.cnt) s.cnt = {};
@@ -1519,11 +1529,11 @@
     const wf = WEATHER[s.weather].f;
     for (const p of s.projects.slice()) {
       p.block = '';
-      if (p.pause) { p.block = 'Wstrzymana'; continue; }
-      if (p.halt > s.day) { p.block = 'Przestój'; continue; }
+      if (p.pause) { p.block = _('Wstrzymana'); continue; }
+      if (p.halt > s.day) { p.block = _('Przestój'); continue; }
       const act = activeStages(p);
       const crew = s.workers.filter((w) => w.site === p.id && !w.sick);
-      if (!crew.length) { p.block = 'Brak ludzi'; continue; }
+      if (!crew.length) { p.block = _('Brak ludzi'); continue; }
       const eff = {}, ql = {}, F = foreAt(s, p), X = F ? foreFx(F) : null, tm = (1 + (p.pk ? p.pk.speed : 0)) * (1 + (X ? X.sp : 0)) * (1 + 0.08 * perk(s, 'ludzie'));
       const wfp = X && X.wx ? wf + Math.max(0, 1 - wf) * X.wx : wf, sv = X ? 1 - X.mat : 1;
       act.forEach((i) => { eff[i] = 0; ql[i] = 0; });
@@ -1559,12 +1569,12 @@
           st.done = 1; count(s, 'etap'); foreXp(s, p, 1);
           if (!p.own && st.k !== 'rozb') { const z = p.price * 0.1; p.paid += z; earn(s, z); }
           if (p.stages.every((x) => x.done >= 1)) { finish(s, p); break; }
-          note(s, TYPE[p.type].n + ': etap „' + S.n + '” gotowy' + (p.own || st.k === 'rozb' ? '.' : ', transza ' + money(p.price * 0.1) + '.'), 'ok');
+          note(s, p.own || st.k === 'rozb' ? _f('{0}: etap „{1}” gotowy.', TYPE[p.type].n, S.n) : _f('{0}: etap „{1}” gotowy, transza {2}.', TYPE[p.type].n, S.n, money(p.price * 0.1)), 'ok');
           emit('stage', { pid: p.id, k: st.k });
           dispatch(s); break;
         }
       }
-      if (missing && !moved) p.block = (s.auto.mat && s.cash <= debtFloor(s) * 0.8 ? 'Brak gotówki na: ' : incoming(s, missing) ? 'W drodze: ' : 'Brak: ') + MAT[missing].n.toLowerCase();
+      if (missing && !moved) { const mn = Lang.lc(MAT[missing].n); p.block = s.auto.mat && s.cash <= debtFloor(s) * 0.8 ? _f('Brak gotówki na: {0}', mn) : incoming(s, missing) ? _f('W drodze: {0}', mn) : _f('Brak: {0}', mn); }
       else if (missing) p.warn = missing; else p.warn = '';
     }
     rivalWork(s, dt);
@@ -1573,7 +1583,7 @@
         m.cond = Math.max(0, m.cond - dt * 0.62 * (cityOf(s).wear || 1) * (1 - Math.min(0.75, 0.2 * s.upg.warsztat)));
         if (m.cond < 45 && rnd(s) < dt * 0.035) {
           m.rep = s.day + 3; m.cond = Math.max(9, m.cond - 12); allocMach(s);
-          note(s, MACH[m.k].n + ' się zepsuła. Trzy dni w warsztacie, w tym czasie działa wynajem.', 'bad');
+          note(s, _f('{0} się zepsuła. Trzy dni w warsztacie, w tym czasie działa wynajem.', MACH[m.k].n), 'bad');
         }
       }
     });
@@ -1600,16 +1610,16 @@
       w.morale += (tgt - w.morale) * 0.045 + (rnd(s) - 0.5) * 1.6;
       const fs = w.site && s.fore.find((f) => f.site === w.site), fx = fs ? foreFx(fs) : null; if (fx) w.morale += fx.mor;
       w.morale = clamp(w.morale, 0, 100);
-      if (w.sick) { w.sick = Math.max(0, w.sick - (hosp ? 2 : 1)); if (!w.sick) note(s, w.n + ' wraca do pracy.', 'ok'); } else if (w.site && s.projects.find((p) => p.id === w.site && !p.block)) {
+      if (w.sick) { w.sick = Math.max(0, w.sick - (hosp ? 2 : 1)); if (!w.sick) note(s, _f('{0} wraca do pracy.', w.n), 'ok'); } else if (w.site && s.projects.find((p) => p.id === w.site && !p.block)) {
         const risk = 0.0016 * (fire ? 0.75 : 1) * (s.overtime ? 2.4 : 1) * Math.max(0.12, 1 - 0.27 * s.upg.bhp) * (s.weather === 'burza' ? 2 : 1) * (fx ? 1 - fx.safe : 1);
         if (rnd(s) < risk) {
           w.sick = ri(s, 5, 14); s.injured++; count(s, 'wypadek'); pay(s, 2500, 'other'); addRep(s, -1.5);
-          note(s, 'Wypadek na budowie: ' + w.n + ' na zwolnieniu przez ' + w.sick + ' dni.', 'bad');
+          note(s, _f('Wypadek na budowie: {0} na zwolnieniu przez {1}.', w.n, Lang.days(w.sick)), 'bad');
         }
       }
     });
     s.workers.slice().forEach((w) => {
-      if (w.morale < 16 && rnd(s) < 0.12) { s.workers = s.workers.filter((x) => x !== w); note(s, w.n + ' rzuca kaskiem i odchodzi. Morale było fatalne.', 'bad'); }
+      if (w.morale < 16 && rnd(s) < 0.12) { s.workers = s.workers.filter((x) => x !== w); note(s, _f('{0} rzuca kaskiem i odchodzi. Morale było fatalne.', w.n), 'bad'); }
     });
     if (s.rep < 25) addRep(s, 0.12); // ludzie zapominają, więc z dna da się wrócić
     // rynek
@@ -1635,7 +1645,7 @@
     // terminy
     s.projects.slice().forEach((p) => {
       const l = Math.floor(s.day - p.deadline);
-      if (!p.own && l === 0) note(s, 'Termin minął: ' + TYPE[p.type].n + '. Od dziś rosną kary.', 'bad');
+      if (!p.own && l === 0) note(s, _f('Termin minął: {0}. Od dziś rosną kary.', TYPE[p.type].n), 'bad');
       if (!p.own && l > 45 + p.stages.length && !TYPE[p.type].mega) cancel(s, p, true);
     });
     // podatek
@@ -1643,8 +1653,8 @@
       const pr = s.month.inc - s.month.exp, tax = pr > 0 ? round(pr * 0.09, 10) : 0;
       s.months.push({ d, inc: Math.round(s.month.inc), exp: Math.round(s.month.exp) }); if (s.months.length > 24) s.months.shift();
       s.month = { inc: 0, exp: 0 };
-      const mn = dateOf(s.day - 1).toLocaleDateString('pl-PL', { month: 'long', timeZone: 'UTC' });
-      note(s, 'Podsumowanie: ' + mn + ' ' + (pr >= 0 ? 'na plusie ' : 'na minusie ') + money(Math.abs(pr)) + (tax ? ', podatek ' + money(tax) : '') + '.', pr >= 0 ? 'ok' : 'warn');
+      const mn = dateOf(s.day - 1).toLocaleDateString(Lang.loc, { month: 'long', timeZone: 'UTC' }), mv = money(Math.abs(pr));
+      note(s, pr < 0 ? _f('Podsumowanie: {0} na minusie {1}.', mn, mv) : tax ? _f('Podsumowanie: {0} na plusie {1}, podatek {2}.', mn, mv, money(tax)) : _f('Podsumowanie: {0} na plusie {1}.', mn, mv), pr >= 0 ? 'ok' : 'warn');
       if (tax) pay(s, tax, 'other');
     }
     dailyChal(s); nemesis(s);
@@ -1652,7 +1662,7 @@
     // bankructwo
     if (s.cash < debtFloor(s)) {
       s.redDays++;
-      if (s.redDays === 1) note(s, 'Konto poniżej limitu! Masz 14 dni na wyjście z długów.', 'bad', { big: true });
+      if (s.redDays === 1) note(s, _('Konto poniżej limitu! Masz 14 dni na wyjście z długów.'), 'bad', { big: true });
       if (s.redDays > 14) { s.over = true; emit('over', {}); }
     } else s.redDays = 0;
     if (s.plots.some((p) => p.own)) s.ownDone = true;
@@ -1692,7 +1702,7 @@
     create, tick, quick, drain, dispatch, money, mld, dateOf, estimate, basePrice, activeStages, projProgress, remainWork, needMach,
     maxProjects, maxWorkers, capacity, stockVol, creditLimit, debtFloor, demand, incoming, disc, deliv,
     sign, reject, negotiate, negChance, bid, bidChance, plotPrice, ownValue, ownRent, buildOwn, sellOwn,
-    hire, fire, bonus, pin, refreshCands, order, sellMat, surplus, sellValue, buyMach, sellMach, machValue, service, serviceCost, upgrade, borrow, repay, cancel,
+    hire, fire, bonus, pin, refreshCands, order, sellMat, surplus, sellValue, sponsor, sponsorAmt, sponsorIn, buyMach, sellMach, machValue, service, serviceCost, upgrade, borrow, repay, cancel,
     addXp, eventView, resolveEvent, GOALS, EVENTS, addOffer, rollEvent, finish,
     goalOf, migrate, locOf, landPrice, landValue, buyout, buyLand, sellLand, canBuild, rentTotal, landTax, freePlots, population,
     openDistrict, checkDistricts, zone, zoneCost, rivalStart, isFree,
