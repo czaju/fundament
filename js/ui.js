@@ -300,8 +300,12 @@
   let ptr = null;
   $('p-body').addEventListener('pointermove', (e) => { ptr = [e.clientX, e.clientY]; });
   $('p-body').addEventListener('pointerleave', () => { ptr = null; });
-  function body(html) {
-    const pb = $('p-body'); if (pb._h === html) return;
+  let view = null;
+  function body(html, v) {
+    const pb = $('p-body');
+    // inna zakładka albo działka: zawsze od góry, bez trzymania karty
+    if (v !== view) { view = v; ptr = null; put(pb, html); pb.scrollTop = 0; return; }
+    if (pb._h === html) return;
     const anc = [], top = pb.getBoundingClientRect().top;
     if (ptr) { const e = document.elementFromPoint(ptr[0], ptr[1]), c = e && e.closest && e.closest('#p-body > [data-k]'); if (c) anc.push(c); }
     for (const c of pb.children) { if (anc.length > 3) break; if (c.dataset.k && c.getBoundingClientRect().bottom > top + 2) anc.push(c); }
@@ -315,7 +319,7 @@
     const sv = Sim.scenView(s), sa = sv && !sv.sc.end, g = sa ? null : Sim.goalOf(s), tp = tips(), cv = Sim.chalView(s), bv = Sim.betView(s); $('goal').hidden = !sa && !g && !tp.length && !cv && !bv;
     put($('goal'), (sa ? `<h3>${sv.S.n}</h3><p>${sv.S.goal}.</p><div style="margin:7px 0 4px">${bar(sv.p, 'y')}</div><small style="color:var(--k2)">${num(sv.p * 100)}%, ${_f('zostało {0}', dni(sv.left))}</small>` : g ? `<h3>${g.t}</h3><p>${g.h}</p><small>${_f('Nagroda {0}', zl(g.r))}</small>` : '') + (cv ? `<div class="sec"><b>${_f('Wyzwania, {0} do końca', dni(cv.left))}</b>${chal(cv)}</div>` : '') + (bv ? `<div class="sec">${duel(bv)}</div>` : '') + (tp.length ? `<div class="tips"><b>${_('Co teraz?')}</b>${tp.map(([t, a, v]) => `<button data-act="${a}" data-v="${v}">${esc(t)}</button>`).join('')}</div>` : ''));
     const open = UI.tab || UI.plot !== null; $('panel').hidden = !open; document.body.classList.toggle('open', !!open);
-    if (open) { const t = UI.tab ? TABS[UI.tab] : s.plots[UI.plot].st === 'site' ? TYPE[s.projects.find((p) => p.plot === UI.plot).type].n : _f('Działka {0}', UI.plot + 1); put($('p-title'), t); body(UI.tab ? P[UI.tab]() : P.plot(UI.plot)); }
+    if (open) { const t = UI.tab ? TABS[UI.tab] : s.plots[UI.plot].st === 'site' ? TYPE[s.projects.find((p) => p.plot === UI.plot).type].n : _f('Działka {0}', UI.plot + 1); put($('p-title'), t); body(UI.tab ? P[UI.tab]() : P.plot(UI.plot), UI.tab ? UI.tab + ':' + UI.sub : 'p' + UI.plot); }
     const sm = innerWidth <= 820; Scene3D.S.inset = open && !sm ? $('panel').offsetWidth : 0; Scene3D.S.insetB = open && sm ? $('panel').offsetHeight : 0; Scene3D.S.selected = UI.plot;
   }
   const txt = (el, v) => { if (el.textContent !== v) el.textContent = v; };
