@@ -726,10 +726,38 @@
   }
   // napisy z modeli (assets3.js) tłumaczone linia po linii; klucze w js/i18n/main.js
   const signTxt = (t) => t.split('\n').map((l) => _(l)).join('\n');
+  // Wieża z kreatora: podstawa, piętra i dach to modele b_k_*, a tutaj powstaje z nich zwykły budynek z krokami budowy.
+  // Dodatkowe pola kroku: z którego modelu jest część, skala i obrót
+  function towerAsset(key) {
+    const T = window.FD.tower(key.slice(2)); if (!T || !AS || !AS.b_k_p1) return null;
+    const W = window.FD.WIE, w = T.wie, N = T.N, st = [], P = 'b_k_p' + ('kpgm'.indexOf(w.pod) + 1), B = AS[P];
+    const add = (src, y, sc, sy, ry, at) => AS[src].steps.forEach(([k, a, pn, , , , raw]) => st.push([k, at ? at(k, a) : a, pn, 0, y, 0, raw || 0, src, [sc, sy, sc], ry]));
+    B.steps.forEach((q) => st.push([...q.slice(0, 7), P, [1, 1, 1], 0]));
+    if (w.pod !== 'g') add('b_k_o', B.H, B.W / 20, 1, 0, (k, a) => (k === 'konstr' ? 0.05 : 0.6 + a * 0.2));
+    let y = B.H + 0.3, i = 0, sc = 1, ry = 0; const turn = w.ksz === '4' ? Math.min(2.6, 120 / N) * Math.PI / 180 : 0;
+    w.seg.forEach(([s, n], q) => {
+      for (let j = 0; j < n; j++, i++, y += 3.5) {
+        const f = (i + 1) / (N + 1); sc = W.scale(w, i, q, N); ry = turn * i;
+        add('b_k_s' + s, y, sc, 1, ry + ((s === 3 || s === 5) && j % 2 ? Math.PI / 2 : 0), (k, a) => (k === 'konstr' ? (i + 1 + a * 0.6) / (N + 1) * 0.98 : k === 'inst' ? 0.05 + 0.85 * f : 0.05 + 0.7 * f + a * 0.04));
+      }
+      if (q < 2 && w.ksz === '1') { const f = (i + 1) / (N + 1); add('b_k_o', y, sc, 1, 0, (k, a) => (k === 'konstr' ? f * 0.98 : 0.05 + 0.7 * f + a * 0.1)); }
+    });
+    const R = 'b_k_r' + w.top; add(R, y, sc, Math.max(0.75, sc), ry);
+    return { W: B.W, D: B.D, H: y + AS[R].H * Math.max(0.75, sc), cx: 0, A: [W.A[w.a][0]], B: [W.B[w.b][0]], parts: [], steps: st, props: B.props, signs: B.signs.map((q) => { const z = q.slice(); z[2] = [w.name.toUpperCase()]; return z; }) };
+  }
+  // model budynku po nazwie; wieżę z kreatora składamy przy pierwszym użyciu
+  const modelOf = (key) => (AS && AS[key]) || (key.startsWith('b_t_') && ((v) => (v ? Object.defineProperty(AS, key, { value: v, enumerable: false, configurable: true })[key] : null))(towerAsset(key))) || null;
+  // części kroku: przesunięcie albo pełne ustawienie ze skalą i obrotem
+  const stepM = (x, y, z, sc, ry) => (sc ? new T3.Matrix4().compose(new T3.Vector3(x, y, z), new T3.Quaternion().setFromAxisAngle(UP, ry || 0), new T3.Vector3(sc[0], sc[1], sc[2])) : new T3.Matrix4().makeTranslation(x, y, z));
+  // ostatni taki budynek zniknął z miasta: zwalniamy jego bryłę, bo projektów może być dowolnie dużo
+  function forget(key) { const g = shared[key]; if (g) { if (g.s) g.s.dispose(); if (g.g) g.g.dispose(); delete shared[key]; } if (key.startsWith('b_t_')) delete AS[key]; }
+  // podgląd w kreatorze: nie trzymamy opisu wieży, której nie ma w mieście
+  function unused(key) { if (!shared[key]) delete AS[key]; }
+  function height(key) { const had = !!AS[key], h = modelOf(key).H; if (!had) unused(key); return h; }
   function describe(key, seed) {
-    const A = AS[key], R = rng(seed + 5), pk = (L) => (L.length ? L[Math.floor(R() * L.length)] : '#ffffff'), a = pk(A.A), c = pk(A.B), tA = new T3.Color(a), tB = new T3.Color(c), city = ((window.FD && window.FD.cityName) || 'Dębowiec').toUpperCase(); // i18n-skip (nazwa miasta)
+    const A = modelOf(key), R = rng(seed + 5), pk = (L) => (L.length ? L[Math.floor(R() * L.length)] : '#ffffff'), a = pk(A.A), c = pk(A.B), tA = new T3.Color(a), tB = new T3.Color(c), city = ((window.FD && window.FD.cityName) || 'Dębowiec').toUpperCase(); // i18n-skip (nazwa miasta)
     const signs = A.signs.map(([st, at, tx, x, y, z, w, h, bg, fg, ry]) => ({ st, at, text: signTxt(tx[Math.floor(R() * tx.length)]).replace('{CITY}', city), x, y, z, w, h, bg: bg === 'A' ? a : bg === 'B' ? c : bg, fg, ry }));
-    const ents = A.steps.map(([st, at, pn, x, y, z, raw]) => ({ st, at, raw, n: key, pn, m: new T3.Matrix4().makeTranslation(x, y, z), tA, tB, win: 1 }));
+    const ents = A.steps.map(([st, at, pn, x, y, z, raw, src, sc, ry]) => ({ st, at, raw, n: src || key, pn, m: stepM(x, y, z, sc, ry), tA, tB, win: 1 }));
     A.props.forEach(([st, at, n, x, y, z, ry, sc, cl]) => parts(n, x, y, z, ry, sc, cl.map((q) => (q === 'A' ? a : q === 'B' ? c : q)), CROWN[Math.floor(R() * 4)]).forEach((e) => ents.push(Object.assign(e, { st, at, prop: 1 }))));
     return { ents, signs, meta: A };
   }
@@ -747,7 +775,7 @@
   const joined = (L, mat, shadow) => { L = L.filter((x) => !x.empty); if (!L.length) return null; const a = L[0] instanceof Bits ? new Bits(L[0].k, L[0].lit) : new G(); L.forEach((x) => a.add(x)); return a.mesh(mat, shadow); };
   function fromBlender(b, key, seed) {
     const d = describe(key, seed), S = {}, lit = winLit(seed);
-    d.ents.forEach((e) => { const k = e.prop ? e.st + e.at : 0, s = k && S[k] ? S[k] : b.step(e.st, e.at, Object.assign({ s: new Bits(['s']), g: new Bits(['g', 'l'], lit) }, e.raw ? { raw: 1 } : null)); if (k) S[k] = s; s.s.push(e); s.g.push(e); });
+    d.ents.forEach((e) => { const k = e.prop ? e.st + e.at : 0, s = k && S[k] ? S[k] : b.step(e.st, e.at, Object.assign({ s: new Bits(['s']), g: new Bits(['g', 'l'], lit) }, e.raw === 1 ? { raw: 1 } : null)); if (k) S[k] = s; s.s.push(e); s.g.push(e); });
     d.signs.forEach((q) => b.signs.push(q));
     return { W: d.meta.W, D: d.meta.D, H: d.meta.H, cx: d.meta.cx };
   }
@@ -813,8 +841,8 @@
   const shared = {};
   function typeGeo(key) {
     if (shared[key]) return shared[key];
-    const A = AS[key], E = [], one = new T3.Vector3(1, 1, 1), sym = (q) => (q === 'A' ? 1 : q === 'B' ? 2 : new T3.Color(q)); let cr = 0;
-    A.steps.forEach(([st, at, pn, x, y, z, raw]) => { if (!raw && st !== 'fund') E.push({ n: key, pn, m: new T3.Matrix4().makeTranslation(x, y, z), a: 1, b: 2, win: 1 }); });
+    const A = modelOf(key), E = [], one = new T3.Vector3(1, 1, 1), sym = (q) => (q === 'A' ? 1 : q === 'B' ? 2 : new T3.Color(q)); let cr = 0;
+    A.steps.forEach(([st, at, pn, x, y, z, raw, src, sc, ry]) => { if (!raw && st !== 'fund') E.push({ n: src || key, pn, m: stepM(x, y, z, sc, ry), a: 1, b: 2, win: 1 }); });
     A.props.forEach(([st, at, n, x, y, z, ry, sc, cl]) => { const L = parts(n, x, y, z, ry, sc, [], WHT), has = L.some((e) => e.mul), id = has ? cr++ : 0; if (st === 'fund') return; const a = cl.length ? sym(cl[0]) : 0, b = cl.length > 1 ? sym(cl[1]) : a; L.forEach((e) => E.push({ n: e.n, pn: e.pn, m: e.m, a, b, crown: e.mul ? id : undefined })); });
     // zaślepka do planu działki i siatki wysokości: sama bryła, nierysowana
     const s = markGeo(E, ['s']), g = markGeo(E, ['g', 'l']), body = grp(); if (s) body.add(new T3.Mesh(s, solid)); if (g) body.add(new T3.Mesh(g, glass)); body.userData.H = A.H;
@@ -822,8 +850,8 @@
   }
   // dane jednej kopii: kolory, wylosowane drzewa, ziarno okien i napisy
   function copyOf(type, seed) {
-    const key = 'b_' + type; if (!AS || !AS[key]) return null;
-    const A = AS[key], d = describe(key, seed), st = d.ents.find((e) => e.win); let cr = 0, k = 1, last = null;
+    const key = 'b_' + shape(type, seed), A = modelOf(key); if (!A) return null;
+    const d = describe(key, seed), st = d.ents.find((e) => e.win); let cr = 0, k = 1, last = null;
     d.ents.forEach((e) => { if (!e.mul || e.m === last) return; last = e.m; cr += CROWN.indexOf(e.mul) * k; k *= 4; });
     return { key, g: typeGeo(key), a: st ? st.tA : WHT, b: st ? st.tB : WHT, cr, sd: rng(seed + 77)(), signs: d.signs, H: A.H };
   }
@@ -891,17 +919,19 @@
 
   // ---------- składanie ----------
   const cache = {};
+  // numer wyglądu od 100000 oznacza drugą bryłę tego samego typu
+  const shape = (type, seed) => (seed >= 100000 && AS && AS['b_' + type + '_b'] ? type + '_b' : type);
   function building(type, seed) {
     const key = type + '|' + seed + '|' + (window.FD ? window.FD.cityName : ''); if (cache[key]) return cache[key];
-    const b = new B(seed), d = AS && AS['b_' + type] ? fromBlender(b, 'b_' + type, seed) : MAKE[type](b); const r = { type, steps: b.steps.filter((s) => !s.s.empty || !s.g.empty), signs: b.signs, W: d.W, D: d.D, H: d.H, cx: d.cx || 0, deep: { garaz: 0.9, dom: 1.2, willa: 1.3, pawilon: 1.1, hala: 1.2, kamienica: 2, szkola: 1.6, blok: 2, szpital: 2.4, biurowiec: 2.6, wiezowiec: 3, przedszkole: 1.1, stacja: 1, remiza: 1.4, hotel: 2, market: 1.2, parking: 1.5, apartamentowiec: 2.4, galeria: 2.4, kampus: 2.8, rezydencja: 2.6, drapacz: 3.4, szeregowiec: 1.2, restauracja: 1.1, komisariat: 1.4, kosciol: 1.6, salon: 1.2, kino: 1.6, basen: 2, muzeum: 2, panorama: 3.2, finanse: 3.6 }[type] || 0 };
+    const b = new B(seed), sh = shape(type, seed), d = modelOf('b_' + sh) ? fromBlender(b, 'b_' + sh, seed) : MAKE[type](b); const r = { type, steps: b.steps.filter((s) => !s.s.empty || !s.g.empty), signs: b.signs, W: d.W, D: d.D, H: d.H, cx: d.cx || 0, deep: { garaz: 0.9, dom: 1.2, willa: 1.3, pawilon: 1.1, hala: 1.2, kamienica: 2, szkola: 1.6, blok: 2, szpital: 2.4, biurowiec: 2.6, wiezowiec: 3, przedszkole: 1.1, stacja: 1, remiza: 1.4, hotel: 2, market: 1.2, parking: 1.5, apartamentowiec: 2.4, galeria: 2.4, kampus: 2.8, rezydencja: 2.6, drapacz: 3.4, szeregowiec: 1.2, restauracja: 1.1, komisariat: 1.4, kosciol: 1.6, salon: 1.2, kino: 1.6, basen: 2, muzeum: 2, panorama: 3.2, finanse: 3.6, domek_a: 1, warsztat: 1.1, browar: 1.8, palmiarnia: 1.4, planetarium: 1.8, cieplownia: 2, filharmonia: 2.4, las: 3, skret: 3.4, blizniaki: 3.4, familok: 1.6, pensjonat: 1.8, oceanarium: 2.2 }[type] || (type.startsWith('t_') ? 3.4 : 0) };
     const ks = Object.keys(cache); if (ks.length > 14) delete cache[ks[0]];
     return (cache[key] = r);
   }
   function signMesh(s) { const m = sign(s.text, s.w, s.h, s.bg, s.fg); m.position.set(s.x, s.y, s.z); m.rotation.y = s.ry; return m; }
   // gotowy budynek jako dwie siatki
   function finished(type, seed) {
-    if (AS && AS['b_' + type]) {
-      const d = describe('b_' + type, seed), r = fuse(d.ents.filter((e) => !e.raw && e.st !== 'fund'), winLit(seed));
+    if (modelOf('b_' + type)) {
+      const d = describe('b_' + shape(type, seed), seed), r = fuse(d.ents.filter((e) => !e.raw && e.st !== 'fund'), winLit(seed));
       d.signs.forEach((q) => r.add(signMesh(q))); r.userData.H = d.meta.H; return r;
     }
     const b = building(type, seed), s = new G(), g = new G(); b.steps.forEach((x) => { if (x.raw) return; s.add(x.s); g.add(x.g); });
@@ -962,5 +992,5 @@
   const B3 = has('koparka');
   window.Models = { G, B, rng, shade, solid, glass, U, sign, building, finished, signMesh, scaffold, siteProps, pile, RAW, CON, WOOD,
     excavator: B3 ? excavatorB : excavator, mixer: B3 ? mixerB : mixer, crane: B3 ? craneB : crane, truck: B3 ? truckB : truck, carMesh: B3 ? carB : carMesh, person: B3 ? personB : person,
-    asset, partGeo, put, Bits, joined, copyOf, solidC, glassC, sheetMat, solidI, solidP, glassI, lightI, twin, signCanvas, crewParts, putM, kit, has, lightMat, bus: () => asset('autobus', { tint: ['#d4213d'] }) };
+    asset, partGeo, put, Bits, joined, copyOf, forget, unused, height, solidC, glassC, sheetMat, solidI, solidP, glassI, lightI, twin, signCanvas, crewParts, putM, kit, has, shape, lightMat, bus: () => asset('autobus', { tint: ['#d4213d'] }) };
 })();

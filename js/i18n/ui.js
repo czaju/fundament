@@ -460,6 +460,8 @@ Lang.add({
   'Sponsor czeka z {0}. Obejrzyj reklamę w Finansach.': ['A sponsor is offering {0}. Watch an ad in Finance.', 'Ein Sponsor bietet {0}. Schau dir in Finanzen eine Werbung an.'],
   'Prywatność reklam': ['Ad privacy', 'Werbe-Datenschutz'],
   'Reklama nie jest teraz dostępna. Spróbuj za chwilę.': ['No ad available right now. Try again in a moment.', 'Gerade keine Werbung verfügbar. Versuch es gleich noch mal.'],
+  'Sponsor nie może się pokazać, bo przeglądarka blokuje reklamy. Reszta gry działa normalnie.': ['The sponsor can’t show up because your browser is blocking ads. The rest of the game works as usual.', 'Der Sponsor kann nicht erscheinen, weil dein Browser Werbung blockiert. Der Rest des Spiels läuft ganz normal.'],
+  'Nie udało się wczytać gry. Odśwież stronę.': ['The game failed to load. Please refresh the page.', 'Das Spiel konnte nicht geladen werden. Bitte lade die Seite neu.'],
   'Reklama przerwana, sponsor nic nie dał.': ['Ad skipped, so no sponsor money.', 'Werbung abgebrochen, kein Sponsorgeld.'],
   'Skasuj i zacznij od nowa': ['Delete and start over', 'Löschen und neu anfangen'],
 });

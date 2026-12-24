@@ -31,11 +31,11 @@
     // rozrośnięte miasto: wszystkie dzielnice i trochę zabudowy konkurencji
     for (let n = 1; n < window.FD.RING; n++) Sim.openDistrict(d, n, false);
     const R = (i) => ((i * 2654435761) >>> 0) / 4294967296;
-    d.plots.forEach((p, i) => { if (p.d && !p.mega && R(i) < 0.55) { const ty = window.FD.DIST[p.d].types.filter((t) => t !== 'wiezowiec' || i % 3 === 0); Object.assign(p, { st: 'built', type: ty[Math.floor(R(i + 7) * ty.length)], vr: i * 13, q: 75, day: 0 }); } });
+    d.plots.forEach((p, i) => { if (p.d && !p.mega && R(i) < 0.55) { const ty = window.FD.DIST[p.d].types.filter((t) => !TYPE[t].city && (t !== 'wiezowiec' || i % 3 === 0)), t = ty[Math.floor(R(i + 7) * ty.length)]; Object.assign(p, { st: 'built', type: t, vr: i * 13 + (Sim.SHAPE_B[t] && R(i + 3) < 0.5 && (t !== 'kamienica' || i % 4 === 1 || i % 4 === 2) ? 100000 : 0), q: 75, day: 0 }); } });
     for (let k = 0; k < 80 && d.rivals.length < 3; k++) Sim.rivalStart(d);
     d.plots.forEach((p) => { if (p.mega && p.mega !== 'arena') Object.assign(p, { st: 'built', type: p.mega, vr: 1, q: 85, day: 0 }); });
     d.rivals.forEach((r, k) => { r.stages.forEach((x, i) => { x.done = i < 2 + k ? 1 : i === 2 + k ? 0.4 : 0; }); });
-    d.offers = []; Sim.dispatch(d); Sim.drain(); return d;
+    d.dary = { fontanna: 0, tramwaj: 0, zalew: 0, kolo: 0, luk: 0 }; d.offers = []; Sim.dispatch(d); Sim.drain(); return d;
   }
 
   function play(st) {
@@ -80,7 +80,12 @@
     plot(v) { v = +v; const o = s.offers.find((x) => x.plot === v); UI.plot = v; UI.tab = o && s.plots[v].st !== 'site' ? 'zlecenia' : null; S3.focus(v); if (UI.tab) UI.plot = null; },
     look(v) { S3.focus(+v); }, speed(v) { UI.speed = +v; }, menu() { UI.dialog(UI.menu()); }, help() { UI.dialog(UI.help()); },
     tod(v, b) { S3.S.mode = v; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); },
-    sign(v) { const p = Sim.sign(s, +v); if (say(p)) { UI.tab = null; UI.plot = p.plot; S3.focus(p.plot); } }, reject(v) { Sim.reject(s, +v); },
+    sign(v, b, sure) {
+      const o = s.offers.find((x) => x.id === +v), r = o && Sim.risk(s, o.type, o.days, o.price);
+      // na początku łatwo podpisać budowę, która pogrąży firmę: wtedy pytamy jeszcze raz
+      if (r && r.bad && !sure && s.level <= 5 && s.projects.length < Sim.maxProjects(s)) { UI.dialog({ t: _('Na pewno podpisać?'), esc: 0, h: UI.riskTxt(r).map((x) => `<p>${x}</p>`).join('') + `<p class="mut">${_('Możesz najpierw zatrudnić ludzi albo wziąć mniejsze zlecenie.')}</p>`, o: [[_('Wróć'), null, 'go'], [_('Podpisuję mimo to'), () => { A.sign(v, null, true); }]] }); return; }
+      const p = Sim.sign(s, +v); if (say(p)) { UI.tab = null; UI.plot = p.plot; S3.focus(p.plot); }
+    }, reject(v) { Sim.reject(s, +v); },
     neg(v) { const [i, q] = v.split(':'); const r = Sim.negotiate(s, +i, q / 100); if (say(r)) (r ? Sfx.ok : Sfx.err)(); }, bid(v) { const o = s.offers.find((x) => x.id === +v); if (o) say(Sim.bid(s, o.id, UI.bids[o.id] || Math.round(o.base * 0.98 / 500) * 500)); },
     hire(v) { if (say(Sim.hire(s, +v))) Sfx.ok(); }, bonus() { if (say(Sim.bonus(s))) Sfx.ok(); }, over() { s.overtime = !s.overtime; }, automat() { s.auto.mat = !s.auto.mat; },
     fire(v) { const w = s.workers.find((x) => x.id === +v); if (w) UI.dialog({ t: _('Zwolnić?'), esc: 0, h: `<p>${_f('{0} dostanie odprawę {1}, a morale reszty lekko spadnie.', UI.esc(w.n), UI.zl(w.wage * 5))}</p>`, o: [[_('Zostaje w firmie'), null, 'go'], [_('Zwolnij'), () => { Sim.fire(s, w.id); }, 'red']] }); },
@@ -93,6 +98,22 @@
     loan(v) { say(Sim.borrow(s, +v)); }, repay(v) { say(Sim.repay(s, +v)); },
     prio(v) { const [i, q] = v.split(':'); s.projects.find((x) => x.id === +i).prio = +q; Sim.dispatch(s); }, pause(v) { const p = s.projects.find((x) => x.id === +v); p.pause = !p.pause; Sim.dispatch(s); },
     cancel(v) { const p = s.projects.find((x) => x.id === +v); UI.dialog({ t: p.own ? _('Porzucić inwestycję?') : _('Zerwać umowę?'), esc: 0, h: p.own ? '<p>' + _('Stracisz wszystko, co już tu włożono.') + '</p>' : `<p>${_f('Kara to {0} i spora strata renomy.', UI.zl(p.price * 0.1))}</p>`, o: [[_('Budujemy dalej'), null, 'go'], [p.own ? _('Porzuć') : _('Zerwij umowę'), () => { if (s.projects.includes(p)) { UI.plot = null; Sim.cancel(s, p); } }, 'red']] }); },
+    sellsite(v) { const p = s.projects.find((x) => x.id === +v); if (!p) return; const c = p.cost; UI.dialog({ t: _('Sprzedać budowę?'), esc: 0, h: `<p>${_f('Konkurencja zapłaci {0} za działkę z rozpoczętym budynkiem i sama go dokończy.', '<b>' + UI.zl(Sim.siteValue(s, p)) + '</b>')}</p><p class="mut">${_f('Dotąd kosztowało Cię to {0}.', UI.zl(c.mat + c.lab + c.rent + c.other))}</p>`, o: [[_('Budujemy dalej'), null, 'go'], [_('Sprzedaj'), () => { if (s.projects.includes(p) && say(Sim.sellSite(s, p.id))) { UI.plot = null; Sfx.cash(); } }]] }); },
+    renoall() { if (say(Sim.renoAll(s))) Sfx.done(); },
+    darlook(k) { const c = S3.darAt(k); S3.focus(c, c.d); if (innerWidth <= 820) { UI.tab = null; UI.plot = null; } },
+    dar(k) { const X = window.FD.DAR[k]; UI.dialog({ t: X.n, esc: 0, h: `<p>${X.d}</p><dl><dt>${_('Koszt')}</dt><dd>${UI.zl(X.cost)}</dd><dt>${_('Czas budowy')}</dt><dd>${Lang.days(X.days)}</dd></dl><p class="ok"><b>${X.eff}.</b></p>`, o: [[_('Jeszcze nie'), null, 'go'], [_('Funduję'), () => { if (say(Sim.giveDar(s, k))) Sfx.done(); }]] }); },
+    // własna dzielnica: klikanie w kwartał zmienia jego przeznaczenie
+    plan() {
+      const P = window.FD.PLAN; if (!UI.plan) UI.plan = ['dzialki', 'dzialki', 'park', 'dzialki', 'dzialki', 'rynek'];
+      UI.dialog({ t: _('Własna dzielnica'), esc: 0, h: `<label for="odn" class="mut">${_('Nazwa dzielnicy')}</label><input id="odn" maxlength="24" autocomplete="off" spellcheck="false" value="${UI.esc(UI.planN || _f('Osiedle {0}', s.name.split(' ')[0]).slice(0, 24))}"><p class="mut">${_('Kliknij kwartał, aby zmienić, co na nim powstanie. Co najmniej dwa zostają na działki.')}</p><div id="owng"></div>${Object.keys(P).map((k) => `<p class="leg"><i class="kw ${k}"></i><b>${P[k].n}</b> <span class="mut">${P[k].d}</span></p>`).join('')}`,
+        o: [[_('Jeszcze nie'), () => { UI.planN = $('odn').value; }, 'go'], [_('Wytyczam dzielnicę'), () => { const n = UI.planN = $('odn').value, r = Sim.planDistrict(s, n, UI.plan); return r === true ? '' : r; }]] });
+      A.planshow();
+    },
+    planshow() {
+      const g = $('owng'); if (!g) return; const P = window.FD.PLAN, L = UI.plan, c = Sim.planCost(s, L);
+      g.innerHTML = `<div class="owng">${[1, 0, 3, 2, 5, 4].map((i) => `<button type="button" class="${L[i]}" data-act="planc" data-v="${i}">${P[L[i]].n}</button>`).join('')}</div><div class="row"><span class="gr">${_('Koszt')}</span><b class="${s.cash < c ? 'bad' : ''}" style="font-size:20px">${UI.big(c)}</b></div>`;
+    },
+    planc(i) { const ks = Object.keys(window.FD.PLAN); UI.plan[+i] = ks[(ks.indexOf(UI.plan[+i]) + 1) % ks.length]; A.planshow(); },
     own(v) { const p = Sim.buildOwn(s, +v, UI.ownType); if (say(p)) { Sfx.ok(); S3.focus(+v); } }, sellown(v) { const pl = s.plots[+v]; UI.dialog({ t: _('Sprzedać budynek?'), esc: 0, h: `<p>${_f('{0} przestanie przynosić {1} czynszu dziennie. Kupujący płaci {2}.', TYPE[pl.type].n, UI.zl(Sim.ownRent(s, pl)), UI.zl(Sim.ownValue(s, pl)))}</p>`, o: [[_('Zostawiam'), null, 'go'], [_('Sprzedaj'), () => { if (say(Sim.sellOwn(s, +v))) Sfx.cash(); }]] }); },
     land(v) { if (say(Sim.buyLand(s, +v))) Sfx.ok(); }, sellland(v) { if (say(Sim.sellLand(s, +v))) Sfx.cash(); },
     zone() { const D = window.FD.DIST[s.distOpen]; if (!D) return; UI.dialog({ t: _('Uzbroić teren?'), esc: 0, h: `<p>${_f('Firma zapłaci {0} za drogi i kanalizację, a rada miasta od razu otworzy dzielnicę {1}. Grunty tam kupisz potem o 30% taniej.', UI.zl(D.cost), D.n)}</p>`, o: [[_('Jeszcze nie'), null, 'go'], [_('Płacę'), () => { const r = Sim.zone(s); if (say(r)) Sfx.done(); }]] }); },
@@ -127,7 +148,7 @@
       if (window.Ads && !Ads.rewardReady && Ads.retry && Ads.retry()) return;
       if (!window.Ads || !Ads.rewardReady) { say(_('Reklama nie jest teraz dostępna. Spróbuj za chwilę.')); return; }
       if (Sim.sponsorIn(s)) return;
-      Ads.reward().then((ok) => { if (!playing) return; if (ok) { if (say(Sim.sponsor(s))) Sfx.cash(); } else UI.toast(_('Reklama przerwana, sponsor nic nie dał.'), 'warn'); events(); UI.refresh(); UI.top(); });
+      Ads.reward().then((ok) => { if (!playing) return; if (ok) { if (say(Sim.sponsor(s))) Sfx.cash(); } else UI.toast(Ads.portal ? _('Reklama nie jest teraz dostępna. Spróbuj za chwilę.') : _('Reklama przerwana, sponsor nic nie dał.'), 'warn'); events(); UI.refresh(); UI.top(); });
     },
     hirebot() { s.auto.hire = !s.auto.hire; }, mech() { s.auto.serw = !s.auto.serw; },
     reno(v) { if (say(Sim.renovate(s, +v))) Sfx.ok(); },
@@ -136,7 +157,10 @@
     tour(v, b) { S3.S.tour = !S3.S.tour; S3.S.tourT = 0; b.setAttribute('aria-pressed', S3.S.tour); },
     snap() { S3.S.snap = (url) => { const n = 'fundament-' + Sim.dateOf(s.day).toISOString().slice(0, 10) + '.png'; UI.dialog({ t: _('Zdjęcie gotowe'), esc: 0, h: `<img src="${url}" alt="${_('Zdjęcie miasta')}" style="width:100%;border-radius:4px"><p style="margin-top:10px"><a class="b go" href="${url}" download="${n}" style="display:block;text-align:center;text-decoration:none">${_('Pobierz zdjęcie')}</a></p><p class="mut">${_('Jeśli plik się nie pobrał, kliknij obraz prawym przyciskiem i wybierz „Zapisz obraz jako”.')}</p>`, o: [[_('Zamknij'), null]] }); Sfx.done(); }; },
     buyfirm(v) { const a = Sim.firmAssets(s, v), c = Sim.firmValue(s, v); UI.dialog({ t: _f('Przejąć {0}?', UI.esc(v)), esc: 0, h: `<p>${_f('Zapłacisz {0}.', UI.zl(c))}</p><dl><dt>${_('Budynki na wynajem')}</dt><dd>${a.b.length}</dd><dt>${_('Rozpoczęte budowy do dokończenia')}</dt><dd>${a.r.length}</dd></dl><p class="mut">${_('Firma zniknie z przetargów i przestanie zajmować działki w mieście.')}</p>`, o: [[_('Jeszcze nie'), null, 'go'], [_('Przejmij'), () => { const r = Sim.buyFirm(s, v); if (say(r)) Sfx.done(); }]] }); },
-    district(v) { const c = S3.distCenter(+v); S3.focus(c, 150 + c.w * 0.6); if (innerWidth <= 820) { UI.tab = null; UI.plot = null; } },
+    kreo(v) { const o = s.offers.find((x) => x.id === +v); if (o && o.br) Kreator.show(s, { offer: o }); }, krep(v) { Kreator.show(s, { plot: +v }); }, kren() { Kreator.show(s, {}); }, kreed(k) { Kreator.show(s, { key: k }); },
+    krex(k) { const n = TYPE[k] && TYPE[k].n; UI.dialog({ t: _('Usunąć projekt?'), esc: 0, h: `<p>${_f('{0} zniknie z biura projektowego. Budynki, które już stoją, zostaną.', n)}</p>`, o: [[_('Zostaw'), null, 'go'], [_('Usuń'), () => { Sim.dropDesign(s, k); }, 'red']] }); },
+    askno(v) { const a = s.asks && s.asks.list.find((x) => x.id === +v); if (!a) return; UI.dialog({ t: _('Poprosić o inną listę?'), esc: 0, h: `<p>${_('Obecna prośba przepadnie razem z postępem, a nowa pojawi się za co najmniej 15 dni.')}</p>`, o: [[_('Zostaw'), null, 'go'], [_('Poproś o inną'), () => { say(Sim.skipAsk(s, +v)); }]] }); },
+    district(v) { const c = S3.distCenter(v === 'own' ? 'own' : +v); S3.focus(c, 150 + c.w * 0.6); if (innerWidth <= 820) { UI.tab = null; UI.plot = null; } },
   };
 
   // ---------- zdarzenia z symulacji ----------
@@ -149,8 +173,10 @@
       if (e.t === 'truck') trucks[e.plot] = 1;
       if (e.t === 'done') {
         const r = e.r; Sfx.done(); S3.confetti(r.plot, S3.views[r.plot] ? S3.views[r.plot].h : 8); if (UI.plot === r.plot) UI.plot = null;
-        if (window.Ads && !UI.busy && !(s.done <= 3 || s.built[r.type] === 1)) setTimeout(() => { if (playing && !UI.busy) Ads.breakNow(); }, 2500);
-        if (s.done <= 3 || s.built[r.type] === 1) { S3.focus(r.plot); UI.dialog(UI.doneCard(r)); } else { const z = UI.zl(Math.abs(r.profit)); UI.toast(r.profit >= 0 ? _f('Oddano: {0}. Zysk {1}.', TYPE[r.type].n, z) : _f('Oddano: {0}. Strata {1}.', TYPE[r.type].n, z), r.profit >= 0 ? 'gold' : 'bad'); }
+        const portal = window.Ads && Ads.portal && s.done > 3, card = s.done <= 3 || s.built[r.type] === 1 || (portal && !UI.busy && Ads.breakDue);
+        if (window.Ads && !Ads.portal && !UI.busy && !card) setTimeout(() => { if (playing && !UI.busy) Ads.breakNow(); }, 2500);
+        // na portalu przerwa reklamowa tylko po zamknięciu podsumowania budowy, nigdy w trakcie gry
+        if (card) { S3.focus(r.plot); const c = UI.doneCard(r); if (portal) c.o = c.o.map(([t, f, k]) => [t, () => { const z = f && f(); Ads.breakNow(); return z; }, k]); UI.dialog(c); } else { const z = UI.zl(Math.abs(r.profit)); UI.toast(r.profit >= 0 ? _f('Oddano: {0}. Zysk {1}.', TYPE[r.type].n, z) : _f('Oddano: {0}. Strata {1}.', TYPE[r.type].n, z), r.profit >= 0 ? 'gold' : 'bad'); }
       }
       if (e.t === 'site' && e.plot !== undefined && UI.plot === e.plot) UI.plot = null;
       if (e.t === 'event') { const v = Sim.eventView(s); if (v) { Sfx.bell(); if (v.plot >= 0) S3.focus(v.plot); UI.dialog({ t: v.t, h: `<p>${UI.esc(v.x)}</p>${v.where ? `<p class="mut">${_f('Dotyczy: {0}', v.where)}</p>` : ''}`, o: v.o.map((x, i) => [x, () => { const k = s.event && s.event.id; if (k === 'mecz') Life.party('stadion'); if (k === 'koncert') Life.party('arena'); return Sim.resolveEvent(s, i); }]) }); } }
@@ -163,6 +189,12 @@
         UI.dialog(e.win ? { t: _('Scenariusz zaliczony'), esc: 0, h: `<h3 style="font-size:24px">${S.n}</h3><p class="gw" style="font-size:34px">${starTxt(e.stars)}</p><p>${_f('Cel osiągnięty w {0}.', Lang.days(e.used))} ${e.stars < 3 ? _f('Trzy gwiazdki dostaniesz, kończąc w {0}.', Lang.days(S.star[0])) : _('Lepiej się nie da.')}</p>`, o: [[_('Graj dalej bez limitu'), null, 'go'], [_('Inne scenariusze'), () => { A.title(); A.scens(); }]] }
           : { t: _('Czas minął'), esc: 0, h: `<p>${_f('Scenariusz „{0}” nie udał się w {1}. Firma działa dalej, więc możesz grać bez limitu.', S.n, Lang.days(S.days))}</p>`, o: [[_('Graj dalej'), null, 'go'], [_('Spróbuj jeszcze raz'), () => { slot = s.slot || 0; playing = false; beginScen(S.id); }]] });
       }
+      if (e.t === 'dar') { const X = window.FD.DAR[e.k], c = S3.darAt(e.k); if (e.done) { Sfx.done(); S3.focus(c, c.d); S3.confettiAt(c, 14); UI.dialog({ t: X.n, esc: 0, h: `<p>${_('Miasto świętuje, a na tablicy widnieje nazwa Twojej firmy.')}</p><p class="ok"><b>${X.eff}.</b></p><p class="mut">${_('Renoma +5')}</p>`, o: [[_('Pięknie'), null, 'go']] }); } else S3.focus(c, c.d); }
+      if (e.t === 'ask' && e.done) { Sfx.done(); S3.confetti(e.plot, 14); }
+      if (e.t === 'ask' && e.first) { Sfx.bell(); const a = Sim.askAt(s, e.d); if (a) UI.dialog({ t: _('Pierwsza prośba dzielnicy'), esc: 0, h: `<p>${_f('{0}. Rada prosi o budynki: {1}.', '<b>' + window.FD.DIST[a.d].n + '</b>', a.need.map((x) => Lang.lc(window.FD.TYPE[x.k].n) + (x.n > 1 ? ' ×' + x.n : '')).join(', '))}</p><p>${_('Postaw je w tej dzielnicy, a dostaniesz premię i gwiazdkę: Twoje budynki będą tam warte więcej. Nic nie tracisz, jeśli Ci się nie spieszy.')}</p>`, o: [[_('Pokaż listę'), () => { UI.tab = 'miasto'; UI.plot = null; }, 'go'], [_('Później'), null]] }); }
+      if (e.t === 'brief' && e.first) { const o = s.offers.find((x) => x.id === e.id); if (o) { Sfx.bell(); UI.dialog({ t: _('Zamówienie na wieżowiec'), esc: 1, h: `<p>${_f('{0} szuka firmy, która zaprojektuje i postawi nowy wieżowiec. Stawia kilka warunków, a reszta zależy od Ciebie.', '<b>' + UI.esc(o.client) + '</b>')}</p><p>${_('W kreatorze składasz wieżę z podstawy, pięter i dachu. Własne projekty możesz potem stawiać na dowolnej działce.')}</p>`, o: [[_('Otwórz kreator'), () => { setTimeout(() => A.kreo(o.id), 0); }, 'go'], [_('Później'), null]] }); } }
+      if (e.t === 'own') { const c = S3.distCenter('own'); S3.focus(c, 150 + c.w * 0.6); Sfx.done(); UI.tab = null; UI.plot = null; UI.dialog({ t: UI.esc(s.own.n), esc: 0, h: `<p>${_f('Drogi, brama i zieleń gotowe. Masz tu {0} własnych działek.', s.plots.filter((p) => p.d === 'own' && p.land).length)}</p><p>${_('Kliknij działkę, aby zbudować na niej coś swojego albo sprzedać ją inwestorowi.')}</p>`, o: [[_('Do roboty'), null, 'go']] }); }
+      if (e.t === 'ratunek') { Sfx.bell(); UI.dialog({ t: _('Inwestor ratuje firmę'), esc: 0, h: `<p>${_f('Konto spadło poniżej zera, więc znajomy inwestor dokłada {0}. To jednorazowa pomoc, drugiej nie będzie.', '<b>' + UI.zl(e.v) + '</b>')}</p><p>${_('Zanim podpiszesz kolejną umowę, spójrz na ostrzeżenia przy zleceniu: mówią, czy starczy ludzi i gotówki.')}</p>`, o: [[_('Dziękuję'), null, 'go']] }); }
       if (e.t === 'over') { wipe(); UI.dialog({ t: _('Firma zbankrutowała'), h: `<p>${_f('Dług był za duży przez zbyt wiele dni. Oddane budynki: {0}.', s.done)}</p><p>${_('Następnym razem pilnuj zapasu gotówki na płace i materiały.')}</p>`, o: [[_('Zacznij od nowa'), () => { A.restart(); }, 'go']] }); }
       if (e.t === 'level') Sfx.done();
       if (e.t === 'badge') Sfx.bell();
@@ -176,6 +208,7 @@
 
   // ---------- pętla ----------
   function step(dt) {
+    if (Kreator.open) { Kreator.draw(dt); return; }
     const run = playing && !UI.busy && !s.over, sp = playing ? (run ? UI.speed : 0) : 1;
     if (run && UI.speed) { Sim.tick(s, dt / DAY[UI.speed]); }
     if (playing) {
@@ -212,8 +245,9 @@
   function load(i) { const j = read(i); if (!j) return; j.slot = i; play(j); Sim.quick(s); news(); if (j.event) { const v = Sim.eventView(s); if (v) UI.dialog({ t: v.t, h: `<p>${UI.esc(v.x)}</p>`, o: v.o.map((x, k) => [x, () => Sim.resolveEvent(s, k)]) }); } }
   // jednorazowo po aktualizacji: co nowego w starszym zapisie
   function news() {
-    if (!s.news) return; const old = s.news === 1; delete s.news;
+    if (!s.news) return; const old = s.news === 1, three = s.news === 3; delete s.news;
     const li = (L) => '<ul>' + L.map((x) => '<li>' + x + '</li>').join('') + '</ul>';
+    if (three) { UI.dialog({ t: _('Nowości w grze'), esc: 0, h: li([_('<b>Kreator wieżowców</b> od poziomu 9: sam składasz wieżę z części, a klienci przysyłają zamówienia z warunkami.'), _('<b>Nowe budynki:</b> od domku letniskowego i browaru po filharmonię i skręcony wieżowiec. Wiele z nich pomaga całej okolicy.'), _('<b>Te same budynki w nowych kształtach:</b> domy, bloki, wille, biurowce i hotele stoją teraz w dwóch wersjach.'), _('<b>Dary dla miasta:</b> fontanna, tramwaj, zalew z mostem, koło widokowe i łuk triumfalny. Zakładka Miasto.'), _('<b>Własna dzielnica</b> na zachodnich polach, gdy miasto otworzy wszystkie swoje.'), _('<b>Prośby dzielnic:</b> rady proszą o konkretne budynki, a za gwiazdki Twoje domy w okolicy są warte więcej.'), _('<b>Tańszy grunt pod małe budynki:</b> domy, sklepy i warsztaty opłacają się także w dużym mieście.'), _('<b>Trudniej o łatwe pieniądze:</b> budowanie w kółko tego samego obniża cenę, a stare budynki trzeba remontować.')]), o: [[_('Do roboty'), null, 'go']] }); return; }
     const nowe = [_('<b>Miasto żyje.</b> Dzieci na boisku, klienci na targu, mecze, koncerty, a nawet śluby. Kliknij gotowy budynek i zobacz, co się tam dzieje.'), _('<b>Dziesięć nowych budynków:</b> od domów szeregowych i restauracji po aquapark, muzeum i centrum finansowe.'), _('<b>Siedem nowych dzielnic</b> i poziomy firmy bez górnej granicy. Każdy awans od poziomu 11 daje stały bonus.'), _('<b>Kamera</b> podnosi się do najwyższych pięter strzałkami przy prawej krawędzi albo klawiszami T i G.'), _('<b>Mechanik</b> serwisuje sprzęt, zanim dojdzie do awarii.')];
     if (!old) { UI.dialog({ t: _('Nowości w grze'), esc: 0, h: li(nowe), o: [[_('Do roboty'), null, 'go']] }); return; }
     UI.dialog({ t: _('Nowości w grze'), esc: 0, h: li([_('<b>Wyzwania:</b> co miesiąc trzy zadania z nagrodami, widoczne w karcie celu.'), _('<b>Brygadziści:</b> ludzie z charakterem w zakładce Ekipa.'), _('<b>Ulepszenia:</b> kliknij własny budynek albo ulepsz wszystkie naraz w zakładce Miasto.'), _('<b>Rywal:</b> podbija ceny działek i proponuje zakłady.'), _('<b>Nowe miasta:</b> morze, góry i Śląsk.') + ' ' + (Sim.canMove(s) ? _('Możesz jechać już teraz, z zakładki Firma.') : _('Odblokujesz je po zbudowaniu wieżowca.'))]), o: [[_('Gramy'), null, 'go']] });

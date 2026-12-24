@@ -45,7 +45,7 @@
   // ---------- plan działki: gdzie da się przejść ----------
   // siatka co pół metra; przeszkoda to wszystko między kolanem a głową, więc pod daszkiem można stać
   const NW = 56, NH = 60, cell = (x, z) => { const a = Math.floor((x + 14) * 2), b = Math.floor((z + 14) * 2); return a < 0 || b < 0 || a >= NW || b >= NH ? -1 : b * NW + a; }, cx0 = (i) => (i % NW) / 2 - 13.75, cz0 = (i) => Math.floor(i / NW) / 2 - 13.75;
-  const DOORX = { kosciol: -9.2, restauracja: 1.7, basen: 3.4, willa: 1.2, przedszkole: 1, market: 2.5, kamienica: 0, szeregowiec: 1.7, dom: 0 };
+  const DOORX = { kosciol: -9.2, restauracja: 1.7, basen: 3.4, willa: 1.2, willa_b: 1.2, przedszkole: 1, market: 2.5, kamienica: 0, szeregowiec: 1.7, dom: 0 };
   // przeszkody wynikają z samego modelu, a budynki jednego typu mają wspólny model, więc liczymy je raz na typ
   const solidAt = new WeakMap();
   function blocks(b) {
@@ -125,7 +125,7 @@
   class Scene {
     constructor(i, pl, v) {
       this.i = i; this.v = v; this.type = pl.type; const q = X.PLOT[i]; this.px = q.x; this.pz = q.z; this.ry = q.ry; this.c = Math.cos(q.ry); this.s = Math.sin(q.ry); this.o = new T.Group(); this.o.position.set(q.x, 0, q.z); this.o.rotation.y = q.ry; X.scene.add(this.o);
-      this.act = []; this.kit = []; this.fx = []; this.text = ''; this.big = !!q.mega; if (!q.mega) this.N = nav(v.b, pl.type);
+      this.act = []; this.kit = []; this.fx = []; this.text = ''; this.big = !!q.mega; if (!q.mega) this.N = nav(v.b, M.shape(pl.type, pl.vr));
       const f = SC[pl.type]; if (f) f(this); if (this.kit.length) this.o.add(M.kit(this.kit));
     }
     w3(x, z, y) { return [this.px + x * this.c + z * this.s, y !== undefined ? y : this.N ? this.N.y(x, z) : 0.05, this.pz + z * this.c - x * this.s]; }
@@ -214,6 +214,16 @@
       sc.guests(9, () => E.day, { it: 'torba', kid: 0.4 }); sc.say = () => (o() ? _('Pluskanie słychać na całej ulicy.') : E.snow || E.wet ? _('Wszyscy pływają pod dachem.') : _('Aquapark zamknięty na noc.'));
     },
     muzeum: (sc) => { sc.guests(10, () => E.day, { it: ['aparat', 'plecak', null], kid: 0.25 }); for (let q = 0; q < 6; q++) sc.stand(9.4 + (q % 3) * 0.8 - 14, 12.2 + (q > 2 ? 0.8 : 0), Math.PI / 2, look({ it: q % 2 ? 'aparat' : null }), () => E.day > 0.4 + q * 0.07 && !E.wet, (m, t) => { if (m.it) { m.arm = 1.7; m.arm2 = 1.6; } else m.arm2 = Math.max(0, Math.sin(t * 0.7 + q)) * 1.4; }); sc.say = () => (E.day > 0.4 ? _('Wycieczka robi zdjęcia przed wejściem.') : _('Muzeum zamknięte. Podobno nocą eksponaty ożywają.')); },
+    domek_a: family, familok: (sc) => { homes(7)(sc); sc.say = () => (E.kid ? _('Dzieci grają w piłkę na podwórku, a z okna pachnie rolada.') : E.night > 0.5 ? _('Na ławce przed familokiem ktoś jeszcze gra na harmonijce.') : _('Sąsiadki plotkują przed wejściem.')); },
+    las: homes(9), skret: office(14), blizniaki: office(16),
+    warsztat: (sc) => { sc.roam(2, () => look({ s: '#2c5f9e', l: '#2c5f9e', cap: '#2b2e36' }), () => E.day > 0.3, { v: 1.2, zone: 'front', rest: 7 }); sc.guests(3, () => E.day, { gap: 16 }); sc.say = () => (E.day > 0.4 ? _('Mechanik zagląda pod maskę i kręci głową.') : _('Warsztat zamknięty, auta czekają do rana.')); },
+    browar: (sc) => { sc.guests(9, () => E.eve, { out: 'torba' }); sc.truck({ c: '#8a5a2c', n: 5 }, () => E.eve * (E.wet ? 0.4 : 1)); sc.say = () => (E.eve > 0.6 ? _('Z kotłów pachnie słodem, przed browarem ustawiła się kolejka.') : _('Piwowar miesza zacier, goście przyjdą po południu.')); },
+    palmiarnia: (sc) => { sc.guests(8, () => E.day, { it: ['aparat', null, 'plecak'], kid: 0.3 }); bench(sc); sc.say = () => (E.snow ? _('Na zewnątrz śnieg, a w środku dojrzewają banany.') : E.day > 0.4 ? _('Zwiedzający robią zdjęcia palmom.') : _('Palmiarnia śpi pod szklanym dachem.')); },
+    planetarium: (sc) => { sc.guests(11, () => E.day, { it: 'plecak', kid: 0.65 }); sc.say = () => (E.day > 0.4 ? _('Szkolna wycieczka czeka na pokaz gwiazd.') : _('Kopuła otwarta, astronomowie patrzą w niebo.')); },
+    filharmonia: (sc) => { sc.guests(13, () => E.eve * E.eve, {}); bench(sc); sc.say = () => (E.eve > 0.7 ? _('Zaraz koncert, elegancka publiczność wchodzi do środka.') : _('Orkiestra ćwiczy przed wieczorem.')); },
+    oceanarium: (sc) => { sc.guests(12, () => E.day, { it: ['aparat', 'balon', null], kid: 0.4 }); bench(sc); sc.say = () => (E.day > 0.4 ? _('Dzieci przyklejają nosy do szyby z rekinami.') : _('Rybom zgaszono światło, oceanarium zamknięte.')); },
+    pensjonat: (sc) => { sc.guests(6, () => E.all, { it: ['walizka', 'plecak'] }); bench(sc); sc.say = () => (E.snow ? _('Narciarze suszą buty przy piecu, wolnych pokoi brak.') : E.night > 0.5 ? _('Przy kominku słychać góralską muzykę.') : _('Goście ruszają na szlak.')); },
+    cieplownia: (sc) => { const f = sc.smoke(3.6, 45, -3.6); sc.act.push(f); sc.roam(2, () => look({ s: '#e8721f', cap: '#f7c600' }), () => E.day > 0.3, { v: 1.2, zone: 'front', rest: 6 }); sc.say = () => (E.snow ? _('Mróz trzyma, więc kotły pracują pełną parą.') : _('Z kominów idzie para, w całej dzielnicy jest ciepła woda.')); },
     stadion, arena, dworzec, wieza,
   };
   const DRV = { h: 0, s: '#e8721f', l: '#2f3d55', k: 0.95, ph: 0, sit: 1, cap: '#f7c600', arm: 1.1, arm2: 1.1 };
@@ -288,9 +298,9 @@
 
   // ---------- przechodnie na chodnikach: im więcej zabudowy w kwartale, tym większy ruch ----------
   function walkers(s, dt) {
-    const sig = (s.distOpen || 1) + '|' + s.plots.reduce((a, p) => a + (p.st === 'built' ? 1 : 0), 0);
+    const sig = (s.distOpen || 1) + (s.own ? 'w|' : '|') + s.plots.reduce((a, p) => a + (p.st === 'built' ? 1 : 0), 0);
     if (sig !== pedSig) {
-      pedSig = sig; const cnt = {}, B = {}; for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) if (c !== 1 || r !== 1) { B[c + ',' + r] = [c, r]; cnt[c + ',' + r] = 1; } DIST.slice(0, s.distOpen || 1).forEach((D) => D.blocks.forEach(([c, r]) => { B[c + ',' + r] = [c, r]; }));
+      pedSig = sig; const cnt = {}, B = {}; for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) if (c !== 1 || r !== 1) { B[c + ',' + r] = [c, r]; cnt[c + ',' + r] = 1; } DIST.slice(0, s.distOpen || 1).forEach((D) => D.blocks.forEach(([c, r]) => { B[c + ',' + r] = [c, r]; })); if (s.own) DIST.own.blocks.forEach(([c, r]) => { B[c + ',' + r] = [c, r]; cnt[c + ',' + r] = 2; });
       s.plots.forEach((p, i) => { const L = window.FD.LAYOUT[i]; if (p.st === 'built' && L && L.c !== undefined) cnt[L.c + ',' + L.r] = (cnt[L.c + ',' + L.r] || 0) + 1.3; });
       const old = {}; peds.forEach((p) => { (old[p.b] = old[p.b] || []).push(p); }); peds = [];
       Object.keys(B).forEach((b) => { const n = Math.min(7, Math.floor(cnt[b] || 0)), [c, r] = B[b], L = old[b] || []; for (let i = 0; i < n; i++) peds.push(L[i] || { b, x: (c - 1.5) * 70, z: (r - 1) * 70, u: R() * 232, d: R() < 0.5 ? 1 : -1, v: rr(1.1, 1.6), m: look(), q: R(), dog: R() < 0.18 ? { s: pick(['#8a5a34', '#2b2622', '#d9b98a', '#e8e4da']), ph: 0 } : null, kid: R() < 0.16 ? kid() : null, um: pick(['#2b2e36', '#d4213d', '#2c6fb0', '#f7c600']) }); });

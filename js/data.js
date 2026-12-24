@@ -134,6 +134,58 @@ if (typeof window === 'undefined' && typeof require === 'function' && !globalThi
     finanse: { n: _('Centrum finansowe'), lvl: 12, xp: 4600, cap: 52, floors: 46, crane: true,
       work: [340, 540, 1700, 160, 1100, 1250],
       mat: { fund: { beton: 4800, stal: 560 }, konstr: { beton: 9800, stal: 2100, cegla: 400 }, dach: { dach: 140, stal: 160 }, inst: { inst: 2500 }, wyk: { wyk: 2100 } } },
+    // Budynki z własną premią. eff: opis premii dla gracza (liczby są w Sim), like: stawiany w tych dzielnicach co podany typ,
+    // cat: grupa w sąsiedztwie, pop: mieszkańcy, city: budynek tylko z jednego miasta
+    domek_a: { n: _('Domek letniskowy'), lvl: 1, xp: 20, cap: 5, floors: 2, cat: 'res', pop: 2, like: 'dom',
+      work: [7, 8, 18, 14, 8, 13],
+      mat: { fund: { beton: 20, stal: 1.4 }, konstr: { drewno: 24, beton: 4 }, dach: { drewno: 8, dach: 13 }, inst: { inst: 6 }, wyk: { wyk: 9 } },
+      eff: _('Blisko parku lub wody wart o 20% więcej') },
+    warsztat: { n: _('Warsztat samochodowy'), lvl: 1, xp: 26, cap: 6, floors: 1, cat: 'ind', pop: 0, like: 'stacja',
+      work: [10, 12, 22, 12, 12, 14],
+      mat: { fund: { beton: 44, stal: 3 }, konstr: { cegla: 30, beton: 10, stal: 3 }, dach: { dach: 14, stal: 1 }, inst: { inst: 12 }, wyk: { wyk: 9 } },
+      eff: _('Własny warsztat: serwis sprzętu tańszy o 15%, dwa o 30%') },
+    browar: { n: _('Browar rzemieślniczy'), lvl: 3, xp: 112, cap: 12, floors: 2, scaffold: true, cat: 'shop', pop: 2, like: 'restauracja',
+      work: [28, 36, 88, 32, 58, 50],
+      mat: { fund: { beton: 170, stal: 13 }, konstr: { cegla: 210, beton: 60, stal: 14 }, dach: { drewno: 18, dach: 38 }, inst: { inst: 66 }, wyk: { wyk: 48 } },
+      eff: _('Restauracje i hotele w pobliżu warte o 8% więcej') },
+    palmiarnia: { n: _('Palmiarnia'), lvl: 4, xp: 185, cap: 15, floors: 2, scaffold: true, tender: true, cat: 'fun', pop: 0, like: 'muzeum',
+      work: [44, 54, 128, 100, 92, 104],
+      mat: { fund: { beton: 260, stal: 22 }, konstr: { stal: 74, beton: 90, cegla: 50 }, dach: { stal: 30, dach: 60 }, inst: { inst: 150 }, wyk: { wyk: 104 } },
+      eff: _('Domy i mieszkania w pobliżu warte o 8% więcej') },
+    planetarium: { n: _('Centrum nauki'), lvl: 5, xp: 375, cap: 23, floors: 3, crane: true, tender: true, cat: 'fun', pop: 0, like: 'muzeum',
+      work: [80, 112, 300, 110, 210, 250],
+      mat: { fund: { beton: 560, stal: 52 }, konstr: { beton: 640, stal: 110, cegla: 120 }, dach: { stal: 50, dach: 100 }, inst: { inst: 330 }, wyk: { wyk: 300 } },
+      eff: _('Zlecenia na szkoły i przedszkola w tej dzielnicy lepiej płatne o 15%') },
+    cieplownia: { n: _('Elektrociepłownia'), lvl: 5, xp: 390, cap: 24, floors: 5, crane: true, tender: true, cat: 'ind', pop: 0, like: 'hala',
+      work: [90, 140, 340, 90, 300, 140],
+      mat: { fund: { beton: 820, stal: 80 }, konstr: { beton: 900, stal: 230 }, dach: { stal: 30, dach: 60 }, inst: { inst: 480 }, wyk: { wyk: 130 } },
+      eff: _('Budowy w całej dzielnicy zużywają o 6% mniej materiałów, ale domy tuż obok tracą 10% wartości') },
+    filharmonia: { n: _('Filharmonia'), lvl: 6, xp: 780, cap: 32, floors: 3, crane: true, scaffold: true, tender: true, cat: 'fun', pop: 0, like: 'muzeum',
+      work: [120, 180, 500, 190, 400, 480],
+      mat: { fund: { beton: 1400, stal: 130 }, konstr: { beton: 1700, stal: 430, cegla: 200 }, dach: { stal: 160, dach: 160 }, inst: { inst: 760 }, wyk: { wyk: 780 } },
+      eff: _('Oddana z jakością co najmniej 85 daje dodatkowe 5 punktów renomy') },
+    las: { n: _('Wieżowiec-las'), lvl: 7, xp: 1050, cap: 35, floors: 19, crane: true, cat: 'res', pop: 260, like: 'rezydencja',
+      work: [130, 210, 640, 90, 410, 560],
+      mat: { fund: { beton: 1700, stal: 180 }, konstr: { beton: 3300, stal: 540, cegla: 300 }, dach: { dach: 90, stal: 30 }, inst: { inst: 820 }, wyk: { wyk: 1000 } },
+      eff: _('Czynsz o 15% wyższy, bo każdy chce mieszkać wśród drzew') },
+    skret: { n: _('Skręcona wieża'), lvl: 10, xp: 3000, cap: 46, floors: 34, crane: true, cat: 'off', pop: 640, like: 'drapacz',
+      work: [270, 430, 1400, 130, 900, 1000],
+      mat: { fund: { beton: 3700, stal: 440 }, konstr: { beton: 7400, stal: 1650, cegla: 200 }, dach: { dach: 110, stal: 160 }, inst: { inst: 2000 }, wyk: { wyk: 1700 } } },
+    blizniaki: { n: _('Bliźniacze wieże'), lvl: 13, xp: 6000, cap: 58, floors: 44, crane: true, cat: 'off', pop: 1300, like: 'finanse',
+      work: [420, 660, 2150, 190, 1350, 1500],
+      mat: { fund: { beton: 6000, stal: 700 }, konstr: { beton: 12200, stal: 2650, cegla: 500 }, dach: { dach: 170, stal: 220 }, inst: { inst: 3100 }, wyk: { wyk: 2600 } } },
+    familok: { n: _('Familok'), lvl: 2, xp: 74, cap: 10, floors: 3, scaffold: true, cat: 'res', pop: 44, city: 'weglowice', like: 'szeregowiec',
+      work: [26, 30, 84, 36, 36, 60],
+      mat: { fund: { beton: 105, stal: 8 }, konstr: { cegla: 176, beton: 54, stal: 5 }, dach: { drewno: 30, dach: 36 }, inst: { inst: 36 }, wyk: { wyk: 48 } },
+      eff: _('Tylko tutaj. Czynsz o 25% wyższy i nie spada, gdy budynek się starzeje') },
+    pensjonat: { n: _('Pensjonat góralski'), lvl: 3, xp: 122, cap: 13, floors: 3, scaffold: true, cat: 'hot', pop: 18, city: 'gorzyca', like: 'willa',
+      work: [34, 42, 118, 48, 58, 92],
+      mat: { fund: { beton: 160, stal: 12 }, konstr: { cegla: 90, drewno: 130, beton: 60 }, dach: { drewno: 44, dach: 50 }, inst: { inst: 66 }, wyk: { wyk: 92 } },
+      eff: _('Tylko tutaj. Zimą czynsz wyższy o 60%, bo zjeżdżają narciarze') },
+    oceanarium: { n: _('Oceanarium'), lvl: 5, xp: 400, cap: 25, floors: 2, crane: true, tender: true, cat: 'fun', pop: 0, city: 'jantar', like: 'basen',
+      work: [96, 130, 280, 120, 270, 210],
+      mat: { fund: { beton: 780, stal: 72 }, konstr: { beton: 520, stal: 110, drewno: 110 }, dach: { drewno: 60, dach: 130 }, inst: { inst: 420 }, wyk: { wyk: 250 } },
+      eff: _('Tylko tutaj. Latem hotele w pobliżu zarabiają o 20% więcej') },
     // wielkie inwestycje: tylko na terenach za obwodnicą, po otwarciu wszystkich dzielnic
     stadion: { n: _('Stadion Miejski'), lvl: 5, xp: 1800, cap: 60, floors: 0, crane: true, tender: true, mega: true,
       work: [240, 380, 1300, 520, 600, 760],
@@ -190,7 +242,7 @@ if (typeof window === 'undefined' && typeof require === 'function' && !globalThi
   const DIFF = {
     latwy:    { n: _('Spokojny'), cash: 330000, margin: 1.12, ev: 0.7 },
     normalny: { n: _('Normalny'), cash: 220000, margin: 1.0,  ev: 1 },
-    trudny:   { n: _('Twardy'),   cash: 140000, margin: 0.93, ev: 1.35 },
+    trudny:   { n: _('Twardy'),   cash: 140000, margin: 0.87, ev: 1.35 },
   };
 
   const FIRST_M = ['Marek', 'Zbigniew', 'Krzysztof', 'Piotr', 'Adam', 'Tomasz', 'Janusz', 'Paweł', 'Andrzej', 'Grzegorz', 'Dariusz', 'Łukasz', 'Mateusz', 'Rafał', 'Sławomir', 'Waldemar', 'Kamil', 'Bartosz', 'Oleh', 'Taras']; // i18n-skip: imiona i nazwy własne zostają po polsku
@@ -243,6 +295,8 @@ if (typeof window === 'undefined' && typeof require === 'function' && !globalThi
     { id: 'jutra', n: _('Miasto Jutra'), outer: true, blocks: [[-1, 6], [0, 6], [3, 6], [4, 6]], lvl: 14, day: 2050, loc: [1.8, 2.3], cost: 75000000, ruins: 0,
       d: _('Ostatni wolny teren w regionie. Tylko najwyższe i najdroższe budynki.'), types: ['finanse', 'panorama', 'drapacz', 'rezydencja', 'wiezowiec', 'muzeum'] },
   ];
+  // budynki z polem like trafiają do tych samych dzielnic co ich wzór
+  for (const k in TYPE) if (TYPE[k].like) DIST.forEach((D) => { if (D.types && D.types.includes(TYPE[k].like)) D.types.push(k); });
   const RING = DIST.filter((D) => !D.outer).length;
   // stała kolejność działek: numer działki = pozycja na tej liście, więc stare zapisy pasują
   const LAYOUT = [];
@@ -260,8 +314,39 @@ if (typeof window === 'undefined' && typeof require === 'function' && !globalThi
   MEGA.forEach((m) => LAYOUT.push({ d: 99, mega: m.type, x: m.x, z: m.z, ry: m.ry, road: m.road, r: 56 }));
   // drugi pierścień dopisany za terenami inwestycji
   DIST.forEach((D, d) => { if (D.outer) addDist(D, d); });
+  // Własna dzielnica gracza: sześć kwartałów na zachodnich polach, między drogami wylotowymi. Nie jest na liście DIST
+  // (nie otwiera jej miasto), tylko pod nazwą DIST.own; działki dopisane na samym końcu.
+  DIST.own = { id: 'own', n: _('Własna dzielnica'), blocks: [[-5, 0], [-6, 0], [-5, 1], [-6, 1], [-5, 2], [-6, 2]], loc: 1.7, types: null, cost: 0, lvl: 14 };
+  const OWN0 = LAYOUT.length; addDist(DIST.own, 'own');
+  // co można wytyczyć w kwartale własnej dzielnicy; val: premia dla sąsiadów (grupa z SYN)
+  const PLAN = {
+    dzialki: { n: _('Cztery działki'), d: _('Grunt pod Twoje budynki. Możesz je też sprzedać inwestorom.'), cost: 4e6, land: 0.95 },
+    park:    { n: _('Park'),           d: _('Domy obok warte o 10% więcej, hotele o 5%'), cost: 6e6, land: 0.35, val: { res: 0.1, hot: 0.05 } },
+    rynek:   { n: _('Rynek'),          d: _('Sklepy obok warte o 12% więcej, hotele i rozrywka o 8%'), cost: 14e6, land: 0.35, val: { shop: 0.12, hot: 0.08, fun: 0.08, res: 0.03 } },
+    sport:   { n: _('Boiska'),         d: _('Domy obok warte o 6% więcej, biura o 6%'), cost: 9e6, land: 0.35, val: { res: 0.06, off: 0.06, pub: 0.1 } },
+  };
+  // Dary dla miasta: firma płaci, miasto buduje, a obiekt zostaje na mapie na zawsze. days: ile trwa budowa
+  const DAR = {
+    fontanna: { n: _('Fontanna na stawie'), lvl: 3, cost: 400000, days: 20, d: _('Podświetlane strumienie na środku miejskiego stawu.'), eff: _('Domy i mieszkania w całym mieście warte o 2% więcej') },
+    tramwaj:  { n: _('Linia tramwajowa'),   lvl: 7, cost: 18e6, days: 45, d: _('Tramwaj krąży po obwodnicy i staje przy każdej dzielnicy.'), eff: _('Czynsze w całym mieście wyższe o 5%') },
+    zalew:    { n: _('Zalew z mostem'),     lvl: 9, cost: 55e6, days: 60, d: _('Plaża, kajaki i most wantowy na południowej drodze wylotowej.'), eff: _('Domy, mieszkania i hotele w całym mieście warte o 4% więcej') },
+    kolo:     { n: _('Koło widokowe'),      lvl: 11, cost: 110e6, days: 50, d: _('Szesnaście gondoli czterdzieści pięć metrów nad miastem, nocą całe w światłach.'), eff: _('Hotele, sklepy i rozrywka warte o 6% więcej') },
+    luk:      { n: _('Łuk triumfalny'),     lvl: 14, cost: 250e6, days: 60, d: _('Stoi nad główną ulicą, tuż przy bazie, z nazwą Twojej firmy na szczycie.'), eff: _('Renoma nigdy nie spadnie poniżej 60') },
+  };
+  // Prośby dzielnic: temat, wstęp i budynki, z których losuje się lista. lvl: od jakiego poziomu firmy, star: od której gwiazdki
+  const ASK = {
+    rodziny:  { n: _('Rodziny z dziećmi'),      d: _('Wprowadzają się młodzi i pytają, gdzie zamieszkać i gdzie posłać dzieci.'), t: ['dom', 'willa', 'szeregowiec', 'kamienica', 'blok', 'przedszkole', 'szkola', 'pawilon', 'domek_a', 'familok'] },
+    zakupy:   { n: _('Po chleb na drugi koniec miasta'), d: _('Mieszkańcy mają dość wożenia siatek przez pół miasta.'), t: ['pawilon', 'market', 'galeria', 'restauracja', 'browar', 'parking', 'salon'] },
+    praca:    { n: _('Praca na miejscu'),       d: _('Ludzie chcą pracować blisko domu, a nie stać w korkach.'), t: ['hala', 'warsztat', 'biurowiec', 'kampus', 'salon', 'cieplownia', 'browar', 'drapacz', 'finanse'] },
+    spokoj:   { n: _('Spokojna okolica'),       d: _('Po ostatniej burzy wszyscy pytają o straż, policję i lekarza.'), t: ['remiza', 'komisariat', 'szpital', 'dom', 'szeregowiec', 'kosciol', 'apartamentowiec', 'pawilon'] },
+    goscie:   { n: _('Goście z daleka'),        d: _('Turyści robią zdjęcia i wyjeżdżają, bo nie mają gdzie spać ani zjeść.'), t: ['hotel', 'restauracja', 'muzeum', 'pensjonat', 'browar', 'oceanarium', 'domek_a', 'parking'] },
+    wieczor:  { n: _('Nuda po pracy'),          d: _('Wieczorem można tu najwyżej popatrzeć na latarnie.'), t: ['kino', 'basen', 'restauracja', 'palmiarnia', 'planetarium', 'filharmonia', 'browar', 'muzeum', 'kosciol'] },
+    kierowcy: { n: _('Kierowcy mają dość'),     d: _('Samochody stoją na trawnikach, a po paliwo jedzie się do sąsiedniej gminy.'), t: ['garaz', 'warsztat', 'stacja', 'parking', 'salon'] },
+    panorama: { n: _('Nowa panorama'),          d: _('Rada dzielnicy chce mieć widok na pocztówki.'), lvl: 6, star: 2, t: ['wiezowiec', 'rezydencja', 'drapacz', 'panorama', 'finanse', 'las', 'skret', 'blizniaki', 'apartamentowiec', 'biurowiec', 'hotel'] },
+  };
   // mieszkańcy na budynek, do licznika ludności
   const POP = { garaz: 0, dom: 4, willa: 5, pawilon: 2, hala: 6, kamienica: 36, szkola: 30, blok: 140, szpital: 60, biurowiec: 90, wiezowiec: 520, ruin: 0, hotel: 50, apartamentowiec: 180, przedszkole: 0, stacja: 0, remiza: 0, market: 0, parking: 0, galeria: 0, stadion: 0, dworzec: 0, wieza: 0, arena: 0, kampus: 120, rezydencja: 320, drapacz: 700, szeregowiec: 14, panorama: 560, finanse: 900, restauracja: 2, salon: 0, komisariat: 0, kosciol: 0, kino: 0, basen: 0, muzeum: 0 };
+  for (const k in TYPE) if (POP[k] === undefined) POP[k] = TYPE[k].pop || 0;
 
   // Brygadziści: każdy ma jedną cechę. Liczby rosną o 15% z każdym poziomem (1-5).
   // sp: tempo całej budowy, st+sb: tempo wybranych etapów, q: jakość, mat: oszczędność materiałów,
@@ -282,10 +367,10 @@ if (typeof window === 'undefined' && typeof require === 'function' && !globalThi
   // Ulepszenia własnych budynków. cost: część ceny budynku, rent: premia do czynszu, t: jakie budynki (brak = każdy)
   const IMP = {
     foto:  { n: _('Fotowoltaika'),       d: _('Panele na dachu, niższe rachunki'), cost: 0.03, rent: 0.07 },
-    winda: { n: _('Winda panoramiczna'), d: _('Szklany szyb przy elewacji'), cost: 0.05, rent: 0.12, t: ['kamienica', 'blok', 'hotel', 'apartamentowiec', 'biurowiec', 'galeria', 'parking', 'szkola', 'szpital', 'muzeum', 'komisariat'] },
-    garaz: { n: _('Garaż podziemny'),    d: _('Zjazd i miejsca dla najemców'), cost: 0.08, rent: 0.17, t: ['kamienica', 'blok', 'hotel', 'apartamentowiec', 'biurowiec', 'kampus', 'rezydencja', 'wiezowiec', 'drapacz', 'galeria', 'kino', 'muzeum', 'panorama', 'finanse'] },
+    winda: { n: _('Winda panoramiczna'), d: _('Szklany szyb przy elewacji'), cost: 0.05, rent: 0.12, t: ['kamienica', 'blok', 'hotel', 'apartamentowiec', 'biurowiec', 'galeria', 'parking', 'szkola', 'szpital', 'muzeum', 'komisariat', 'planetarium', 'pensjonat', 'filharmonia'] },
+    garaz: { n: _('Garaż podziemny'),    d: _('Zjazd i miejsca dla najemców'), cost: 0.08, rent: 0.17, t: ['kamienica', 'blok', 'hotel', 'apartamentowiec', 'biurowiec', 'kampus', 'rezydencja', 'wiezowiec', 'drapacz', 'galeria', 'kino', 'muzeum', 'panorama', 'finanse', 'las', 'skret', 'blizniaki', 'planetarium', 'filharmonia'] },
     ogrod: { n: _('Ogród'),              d: _('Drzewa, rabaty i ławki'), cost: 0.025, rent: 0.06 },
-    ilu:   { n: _('Iluminacja'),         d: _('Budynek świeci nocą'), cost: 0.02, rent: 0.05, t: ['hotel', 'galeria', 'biurowiec', 'kampus', 'rezydencja', 'wiezowiec', 'drapacz', 'market', 'apartamentowiec', 'kamienica', 'kino', 'muzeum', 'kosciol', 'salon', 'restauracja', 'basen', 'panorama', 'finanse'] },
+    ilu:   { n: _('Iluminacja'),         d: _('Budynek świeci nocą'), cost: 0.02, rent: 0.05, t: ['hotel', 'galeria', 'biurowiec', 'kampus', 'rezydencja', 'wiezowiec', 'drapacz', 'market', 'apartamentowiec', 'kamienica', 'kino', 'muzeum', 'kosciol', 'salon', 'restauracja', 'basen', 'panorama', 'finanse', 'browar', 'palmiarnia', 'planetarium', 'filharmonia', 'las', 'skret', 'blizniaki', 'pensjonat', 'oceanarium', 'familok'] },
   };
 
   // Rywale: szef jednej z konkurencyjnych firm, który uwziął się na gracza
@@ -301,13 +386,13 @@ if (typeof window === 'undefined' && typeof require === 'function' && !globalThi
     debowiec: { n: 'Dębowiec', t: _('Na nizinach'), d: _('Spokojne miasto bez niespodzianek. Tu wszystko się zaczęło.'), plus: [_('Łagodna pogoda i równy teren')], minus: [_('Żadnych szczególnych premii')], // i18n-skip: nazwa miasta
       names: DIST.map((D) => D.n) },
     jantar: { n: 'Jantarowo', t: _('Nad morzem'), d: _('Kurort nad zimnym morzem. Turyści płacą dobrze, ale sól i sztormy nie mają litości.'), plus: [_('Hotele warte o 30% więcej'), _('Domy i apartamenty warte o 5% więcej'), _('Dużo zleceń na hotele i apartamentowce')], minus: [_('Sprzęt zużywa się o połowę szybciej'), _('Częste burze i sztormy')], // i18n-skip: nazwa miasta
-      val: { hot: 1.3, res: 1.05 }, want: { hotel: 2.6, apartamentowiec: 1.8, basen: 1.6, restauracja: 1.6 }, wear: 1.5, storm: 4,
+      val: { hot: 1.3, res: 1.05 }, want: { hotel: 2.6, apartamentowiec: 1.8, basen: 1.6, restauracja: 1.6, oceanarium: 1.8, domek_a: 1.5 }, wear: 1.5, storm: 4,
       names: [_('Stary Port'), 'Zatorze', _('Klifowe Wzgórze'), _('Stocznia'), _('Nad Kanałem'), _('Centrum Morskie'), _('Bursztynowe Tarasy'), _('Port Kontenerowy'), _('Nadmorskie Ogrody'), _('Marina Biznesu'), _('Sosnowe Osiedle'), _('Osiedle Kolejowe'), _('Dzielnica Sztuki'), _('Klif Widokowy'), _('Nowa Marina'), _('Żagle Zachodnie'), _('Miasto Fal')] },
     gorzyca: { n: 'Górzyca', t: _('W górach'), d: _('Miasteczko pod szczytami. Każdy chce tu dom z widokiem, tylko skała i śnieg są innego zdania.'), plus: [_('Domy i wille warte o 25% więcej'), _('Hotele warte o 15% więcej')], minus: [_('Skała: wykop o 30% dłuższy, fundamenty o 10%'), _('Zima trwa od listopada do marca')], // i18n-skip: nazwa miasta
-      val: { hot: 1.15, dom: 1.25, willa: 1.25 }, want: { willa: 2, dom: 1.4, hotel: 1.6, basen: 1.4, restauracja: 1.4 }, work: { ziemne: 1.3, fund: 1.1 }, winter: true,
+      val: { hot: 1.15, dom: 1.25, willa: 1.25, domek_a: 1.25 }, want: { willa: 2, dom: 1.4, hotel: 1.6, basen: 1.4, restauracja: 1.4, pensjonat: 2, domek_a: 1.6 }, work: { ziemne: 1.3, fund: 1.1 }, winter: true,
       names: [_('Górski Rynek'), _('Pod Lasem'), _('Słoneczny Stok'), _('Tartaki'), _('Nad Potokiem'), _('Nowy Rynek'), _('Halne Tarasy'), _('Dolny Terminal'), _('Ogrody pod Reglami'), _('Szklana Dolina'), _('Hale Południowe'), _('Osiedle Kolejowe'), _('Dolina Kultury'), _('Orla Grań'), _('Wschodni Stok'), _('Zachodni Stok'), _('Miasto Szczytów')] },
     weglowice: { n: 'Węglowice', t: _('Na Śląsku'), d: _('Dawne miasto kopalń, które stawia na przemysł i biura. Grunty tanie, bo pod ziemią wciąż coś się rusza.'), plus: [_('Grunty tańsze o 30%'), _('Hale i stacje warte o 25% więcej, biurowce o 10%')], minus: [_('Szkody górnicze: fundamenty o 25% dłuższe'), _('Tąpnięcia psują jakość budynków')], // i18n-skip: nazwa miasta
-      val: { ind: 1.25, off: 1.1 }, want: { hala: 2, stacja: 1.4, biurowiec: 1.5 }, work: { fund: 1.25 }, land: 0.7,
+      val: { ind: 1.25, off: 1.1 }, want: { hala: 2, stacja: 1.4, biurowiec: 1.5, familok: 2, cieplownia: 1.6, warsztat: 1.4 }, work: { fund: 1.25 }, land: 0.7,
       names: [_('Stary Rynek'), 'Familoki', _('Wzgórze Barbary'), _('Huta'), _('Nad Kanałem'), _('Nowe Centrum'), _('Zielone Hałdy'), _('Suchy Port'), _('Ogrody Szybowe'), _('Dzielnica Biznesu'), _('Osiedle Górnicze'), _('Osiedle Kolejowe'), _('Kopalnia Kultury'), _('Nowe Szyby'), _('Miasto Wschodnie'), _('Miasto Zachodnie'), _('Miasto Jutra')] },
   };
   // nazwy dzielnic zależą od miasta, reszta układu jest wspólna
@@ -320,5 +405,71 @@ if (typeof window === 'undefined' && typeof require === 'function' && !globalThi
     kapital: { n: _('Gruby portfel'),       d: _('Milion złotych więcej na start') },
   };
 
-  root.FD = { TRAIT, FXP, IMP, BOSS, CITY, PERK, useCity, MAT, TRADE, STAGE, ORDER, TYPE, MACH, UPG, LEVELS, LVNAME, lvGain, WEATHER, DIFF, FIRST_M, FIRST_F, LAST, CLIENT_P, CLIENT_B, CLIENT_G, RIVALS, DIST, LAYOUT, POP, MEGA, RING };
+  // ---------- kreator wieżowców ----------
+  // c: o ile droższa budowa, v: o ile wyższa wartość, r: wyższy czynsz, z: do których pięter pasuje (premia za zgrany projekt)
+  const WIE = {
+    pod: {
+      k: { n: _('Podcień z kolumnami'), d: _('Najprostsza podstawa, bez dopłat.'), c: 0, v: 0, r: 0, z: [1, 2] },
+      p: { n: _('Pasaż ze sklepami'), d: _('Sklepy na parterze podnoszą czynsz.'), c: 0.03, v: 0.015, r: 0.05, z: [1, 6] },
+      g: { n: _('Zielone tarasy'), d: _('Ogrody od samego wejścia.'), c: 0.025, v: 0.02, r: 0.01, z: [3, 5] },
+      m: { n: _('Kamienny portal'), d: _('Ciężka, reprezentacyjna brama.'), c: 0.04, v: 0.03, r: 0, z: [4] },
+    },
+    ksz: {
+      1: { n: _('Schodkowa'), d: _('Każda część węższa od poprzedniej, z tarasem dookoła.'), c: 0, v: 0, z: [4], sc: [1, 0.82, 0.64] },
+      2: { n: _('Prosta'), d: _('Równa od dołu do góry. Najtańsza.'), c: -0.03, v: -0.02, z: [2, 3], sc: [0.86, 0.86, 0.86] },
+      3: { n: _('Smukła'), d: _('Zwęża się równo z każdym piętrem.'), c: 0.03, v: 0.015, z: [1, 6], sc: [1, 0.56] },
+      4: { n: _('Skręcona'), d: _('Każde piętro obrócone. Droga i efektowna.'), c: 0.1, v: 0.06, z: [1, 5], sc: [0.84, 0.84, 0.84] },
+    },
+    st: {
+      1: { n: _('Szkło'), d: _('Gładka szklana ściana. Biura.'), c: 1, v: 0 },
+      2: { n: _('Biura z żebrami'), d: _('Najtańsze piętra, trochę mniej warte.'), c: 0.93, v: -0.03 },
+      3: { n: _('Mieszkania z balkonami'), d: _('Wprowadzają się nowi mieszkańcy.'), c: 1.02, v: 0.01, res: 1 },
+      4: { n: _('Kamień'), d: _('Drogie i eleganckie biura.'), c: 1.1, v: 0.045 },
+      5: { n: _('Ogrody'), d: _('Mieszkania z zielenią na każdym piętrze. Najdroższe.'), c: 1.14, v: 0.06, res: 1 },
+      6: { n: _('Stalowa siatka'), d: _('Stan surowy idzie szybciej. Biura.'), c: 1.06, v: 0.02, k: 0.86 },
+    },
+    top: {
+      1: { n: _('Iglica'), d: _('Dodaje najwięcej wysokości.'), c: 0.03, v: 0.015, r: 0, z: [1, 4] },
+      2: { n: _('Ogród na dachu'), d: _('Drzewa i altana nad miastem.'), c: 0.02, v: 0.015, r: 0.01, z: [3, 5] },
+      3: { n: _('Lądowisko'), d: _('Firmy płacą wyższy czynsz.'), c: 0.025, v: 0.01, r: 0.03, z: [1, 2] },
+      4: { n: _('Szklana korona'), d: _('Ścięta ukośnie, widać ją z daleka.'), c: 0.035, v: 0.025, r: 0, z: [6] },
+      5: { n: _('Basen'), d: _('Lokatorzy chętnie dopłacą.'), c: 0.025, v: 0.01, r: 0.04, z: [3] },
+      6: { n: _('Kopuła z restauracją'), d: _('Restauracja też płaci czynsz.'), c: 0.04, v: 0.02, r: 0.05, z: [4] },
+    },
+    A: { a: ['#4a90b4', _('błękit')], b: ['#b5694a', _('miedź')], c: ['#45a07c', _('szmaragd')], d: ['#76808a', _('grafit')], e: ['#c4a050', _('złoto')], f: ['#9470a8', _('śliwka')] },
+    B: { a: ['#eceae3', _('biel')], b: ['#d2bc94', _('piaskowiec')], c: ['#6a7076', _('szarość')], d: ['#b87055', _('cegła')], e: ['#454b50', _('czerń')] },
+    names: ['Aurora', 'Zenit', 'Atlas', 'Orion', 'Nova', 'Vega', 'Meridian', 'Sigma', 'Omega', 'Helios', 'Titan', 'Astra', 'Polaris', 'Kronos', 'Lumen', 'Apex'],
+    lvl: 9, seg: [4, 24], min: 18,
+  };
+  WIE.max = (l) => Math.min(60, 40 + 4 * Math.max(0, l - 9)); // najwięcej pięter na danym poziomie firmy
+  WIE.name = (n) => String(n || '').replace(/[^\p{L}\p{N} .-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  WIE.key = (w) => 't_' + w.pod + w.ksz + w.seg.map(([k, n]) => k + String(n).padStart(2, '0')).join('') + w.top + w.a + w.b + '~' + WIE.name(w.name);
+  WIE.parse = (key) => { const m = /^t_([kpgm])([1-4])([1-6])(\d\d)([1-6])(\d\d)([1-6])(\d\d)([1-6])([a-f])([a-e])~(.+)$/.exec(key); return m && { pod: m[1], ksz: m[2], seg: [[+m[3], +m[4]], [+m[5], +m[6]], [+m[7], +m[8]]], top: m[9], a: m[10], b: m[11], name: m[12] }; };
+  // skala piętra i (od zera) w części q; bryła smukła zwęża się równo na całej wysokości
+  WIE.scale = (w, i, q, N) => { const S = WIE.ksz[w.ksz].sc; return S.length === 3 ? S[q] : S[0] + (S[1] - S[0]) * i / Math.max(1, N - 1); };
+  // Każdy projekt to osobny typ budynku opisany kodem. Wpis w TYPE jest ukryty przed pętlami po typach,
+  // więc nie trafia do zwykłych zleceń, budów konkurencji ani odznak.
+  function tower(key) {
+    if (TYPE[key]) return TYPE[key].wie ? TYPE[key] : null;
+    const w = typeof key === 'string' && WIE.parse(key); if (!w) return null;
+    const N = w.seg.reduce((a, x) => a + x[1], 0), P = WIE.pod[w.pod], K = WIE.ksz[w.ksz], R = WIE.top[w.top];
+    let A = 0, c = 0, v = 0, k = 0, res = 0, i = 0; // A: powierzchnia w tysiącach m²
+    w.seg.forEach(([st, n], q) => { const S = WIE.st[st]; for (let j = 0; j < n; j++, i++) { const a = 0.4 * Math.pow(WIE.scale(w, i, q, N), 2); A += a; c += a * S.c; v += a * S.v; k += a * (S.k || 1); } if (S.res) res += n; });
+    c = c / A + P.c + K.c + R.c; v = v / A + P.v + K.v + R.v; k /= A;
+    const main = w.seg.slice().sort((x, y) => y[1] - x[1])[0][0], zg = [P.z.includes(w.seg[0][0]) && 'pod', K.z.includes(main) && 'ksz', R.z.includes(w.seg[2][0]) && 'top', res >= N * 0.25 && res <= N * 0.75 && 'mix'].filter(Boolean);
+    v += zg.length * 0.02;
+    const hi = 1 + Math.max(0, N - 30) * 0.004, r = Math.round;
+    const T = {
+      n: _f('Wieża „{0}”', w.name), wie: w, lvl: Math.max(WIE.lvl, 9 + Math.ceil((N - 40) / 4)), xp: r(215 * A * c), cap: Math.max(32, Math.min(60, r(20 + 2.1 * A))), floors: N + 2, crane: true,
+      work: [90 + 13 * A, 130 + 23 * A, 104 * A * c * k * hi, 100 * (1 + R.c * 6), 66 * A * c * hi, 76 * A * c].map(r),
+      mat: { fund: { beton: r(290 * A), stal: r(34 * A) }, konstr: { beton: r(610 * A * hi), stal: r(121 * A * c * hi), cegla: r(34 * A) }, dach: { dach: 120, stal: r(110 * (1 + R.c * 6)) }, inst: { inst: r(146 * A * c) }, wyk: { wyk: r(126 * A * c * c) } },
+      cat: res * 2 >= N ? 'res' : 'off', like: res * 2 >= N ? 'rezydencja' : 'drapacz', pop: r(res * 20 + (N - res) * 16),
+      vf: 1 + Math.min(0.14, v * 0.7), rf: 1 + P.r + R.r, area: r(A * 100) * 10, zg, res, N, oc: Math.max(10, Math.min(100, r(38 + v * 190 + (N - 18) * 0.42))), sig: key.slice(2, 14),
+    };
+    T.eff = _f('Ocena projektu {0} na 100, pięter: {1}', T.oc, N);
+    Object.defineProperty(TYPE, key, { value: T, enumerable: false, configurable: true }); Object.defineProperty(POP, key, { value: T.pop, enumerable: false, configurable: true });
+    return T;
+  }
+
+  root.FD = { WIE, tower, TRAIT, FXP, IMP, BOSS, CITY, PERK, useCity, MAT, TRADE, STAGE, ORDER, TYPE, MACH, UPG, LEVELS, LVNAME, lvGain, WEATHER, DIFF, FIRST_M, FIRST_F, LAST, CLIENT_P, CLIENT_B, CLIENT_G, RIVALS, DIST, LAYOUT, POP, MEGA, RING, OWN0, PLAN, DAR, ASK };
 })(typeof window !== 'undefined' ? window : globalThis);

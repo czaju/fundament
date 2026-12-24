@@ -13,12 +13,13 @@
   const HL = (z) => (Math.abs(z) === 105 ? 550 : 215), VL = (x) => (Math.abs(x) === 70 ? 550 : 180);
   const { MEGA, RING } = window.FD, inMega = (x, z, m) => MEGA.some((q) => Math.abs(q.x - x) < 64 + (m || 0) && Math.abs(q.z - z) < 64 + (m || 0)) || inOuter(x, z, m);
   // drugi pierścień dzielnic: tu nie stawiamy dekoracji, bo kiedyś staną tu działki
-  const OUTER = DIST.filter((D) => D.outer).flatMap((D) => D.blocks), inOuter = (x, z, m) => OUTER.some(([c, r]) => Math.abs((c - 1.5) * 70 - x) < 42 + (m || 0) && Math.abs((r - 1) * 70 - z) < 42 + (m || 0));
+  const OWN = DIST.own, DL = DIST.concat([OWN]); // własna dzielnica gracza jest na tej liście ostatnia
+  const OUTER = DIST.filter((D) => D.outer).concat([OWN]).flatMap((D) => D.blocks), inOuter = (x, z, m) => window.Dary.SPOT.some((q) => Math.abs(q[0] - x) < q[2] + (m || 0) && Math.abs(q[1] - z) < q[3] + (m || 0)) || OUTER.some(([c, r]) => Math.abs((c - 1.5) * 70 - x) < 42 + (m || 0) && Math.abs((r - 1) * 70 - z) < 42 + (m || 0));
   const BASE = { x: bc(1, 1)[0], z: bc(1, 1)[1] };
 
   let R3, scene, cam, sun, hemi, sky, grass, dirt, state, canvas, clouds, rain, snow, crownMat, lampMat, poolMat, hover, puffs;
   const views = [], cars = [], peds = [], dg = [], S = { bx: 170, bz: 130, dn: 0, t: 0.27, mode: 'auto', inset: 0, insetB: 0, walk: false, title: true, onPick: null, onHover: null, q: 1 };
-  const DMAX = 420, YMAX = 175; // najdalszy odjazd i najwyższe podniesienie kamery
+  const DMAX = 420, YMAX = 235; // najdalszy odjazd i najwyższe podniesienie kamery
   const ctl = { x: -20, z: 5, y: 0, gy: 0, d: 125, yaw: 0.55, pitch: 0.72, gx: -20, gz: 5, gd: 125, gyaw: 0.55, gp: 0.72, keys: {} };
   const decor = []; // drzewa poza miastem, żeby dało się je schować tam, gdzie jest woda
   const wk = { x: 0, z: 0, y: 1.75, gy: 1.75, yaw: 0, pitch: 0 };
@@ -98,14 +99,14 @@
   // dzielnice: pole uprawne, dopóki rada miasta jej nie otworzy, potem chodniki, drzewa i działki
   function districts(SW) {
     const R = rng(31), F = ['#b9ad5c', '#8f9f4c', '#c9b76a', '#75914a', '#a8945a'];
-    DIST.forEach((D, d) => {
+    DL.forEach((D, d) => {
       if (!d) { dg.push(null); return; }
       let sg = null; const op = new G(), lk = new G(), b = new M.B(40 + d), og = grp(scene), lg = grp(scene);
       D.blocks.forEach(([c, r], k) => {
         const [x, z] = bc(c, r);
         op.box(x, 0, z + 29, 60, 0.14, 2, SW, { p: 2 }); op.box(x, 0, z - 29, 60, 0.14, 2, SW, { p: 2 }); op.box(x + 29, 0, z, 2, 0.14, 56, SW, { p: 2 }); op.box(x - 29, 0, z, 2, 0.14, 56, SW, { p: 2 });
         for (let i = 0; i < 4; i++) b.tree(op, x - 29.2, z - 21 + i * 14, 0.8 + R() * 0.3);
-        if (D.outer) { // własne ulice wokół kwartału drugiego pierścienia
+        if (D.outer || D === OWN) { // własne ulice wokół kwartału drugiego pierścienia
           const AS = '#55585b', rd = (cx, cz, w, d) => op.quad([cx - w / 2, 0.004, cz + d / 2], [cx + w / 2, 0.004, cz + d / 2], [cx + w / 2, 0.004, cz - d / 2], [cx - w / 2, 0.004, cz - d / 2], AS, 9);
           rd(x, z + 35, 80, 10); rd(x, z - 35, 80, 10); rd(x + 35, z, 10, 60); rd(x - 35, z, 10, 60);
           for (let k = -30; k < 30; k += 6) { op.quad([x + k - 1.5, 0.02, z + 35.09], [x + k + 1.5, 0.02, z + 35.09], [x + k + 1.5, 0.02, z + 34.91], [x + k - 1.5, 0.02, z + 34.91], '#ece9df', 9); }
@@ -121,10 +122,11 @@
       og.visible = false; dg.push({ og, lg, sg, blocks: D.blocks });
     });
   }
-  function districtState(n) {
-    if (S.dn === n) return; S.dn = n; let bx = 170, bz = 130;
-    dg.forEach((g, d) => { if (!g) return; const on = d < n; g.og.visible = on; g.lg.visible = !on; if (on) g.blocks.forEach(([c, r]) => { const [x, z] = bc(c, r); bx = Math.max(bx, Math.abs(x) + 30); bz = Math.max(bz, Math.abs(z) + 30); }); });
+  function districtState(n, own, far) {
+    const sg = n + '|' + own + far; if (S.dn === sg) return; S.dn = sg; let bx = 170, bz = 130;
+    dg.forEach((g, d) => { if (!g) return; const on = d === DIST.length ? own : d < n; g.og.visible = on; g.lg.visible = !on; if (on) g.blocks.forEach(([c, r]) => { const [x, z] = bc(c, r); bx = Math.max(bx, Math.abs(x) + 30); bz = Math.max(bz, Math.abs(z) + 30); }); });
     if (n >= RING) { bx = Math.max(bx, 410); bz = Math.max(bz, 370); }
+    if (n >= DIST.length) bx = 560; if (far) bz = Math.max(bz, 470); // własna dzielnica na zachodzie, zalew i koło na południu
     S.bx = bx; S.bz = bz;
   }
   function glow() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.5, 'rgba(255,255,255,.28)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); }
@@ -199,7 +201,7 @@
     const cut = id === 'jantar' ? (x, z) => z < SHORE + 26 : id === 'weglowice' ? (x, z) => [[-455, -188, 66], [476, -192, 66], [-522, -172, 60], [409, -172, 46], [172, -432, 58], [448, 200, 58], [500, 172, 46], [-205, 445, 46]].some((c) => Math.hypot(x - c[0], z - c[1]) < c[2]) : () => false, z0 = new T.Matrix4().makeScale(0, 0, 0), m4 = new T.Matrix4(), qt = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
     decor.forEach(({ q, L }) => { L.forEach((l, i) => q.setMatrixAt(i, cut(l[0], l[1]) ? z0 : m4.compose(new T.Vector3(l[0], 0, l[1]), qt.setFromAxisAngle(up, i * 1.7), new T.Vector3(l[2], l[2], l[2])))); q.instanceMatrix.needsUpdate = true; });
     // tablice „teren pod zabudowę” z nazwami dzielnic tego miasta
-    dg.forEach((q, d) => { if (!q) return; const p = q.sg.position.clone(); q.lg.remove(q.sg); q.sg = M.sign(_('TEREN POD ZABUDOWĘ') + '\n' + DIST[d].n.toUpperCase(), 7, 2.6, '#f7c600', '#17181a'); q.sg.position.copy(p); q.lg.add(q.sg); });
+    dg.forEach((q, d) => { if (!q) return; const p = q.sg.position.clone(); q.lg.remove(q.sg); q.sg = M.sign(_('TEREN POD ZABUDOWĘ') + '\n' + DL[d].n.toUpperCase(), 7, 2.6, '#f7c600', '#17181a'); q.sg.position.copy(p); q.lg.add(q.sg); });
   }
 
   // ---------- ulepszenia widoczne na budynku ----------
@@ -386,7 +388,7 @@
       // ludzie
       const crew = p.firm ? Array.from({ length: p.men }, (x, i) => ({ trade: i % 3 ? STAGE[cur].trade : 'ziemia' })) : withFore(p, state.workers.filter((w) => w.site === p.id && !w.sick).slice(0, 11)), sig = crew.map((w) => w.trade).join();
       if (sig !== this.sig) { this.sig = sig; this.men = crew.map((w, i) => { const o = man(w, i); const m = { o, x: (this.R() - 0.5) * 22, z: 9 + this.R() * 3, y: 0, w: 0, ph: this.R() * 6, up: false }; o.position.set(m.x, 0, m.z); this.aim(m); return m; }); }
-      const top = FH[p.type] ? Math.floor(Math.min(0.999, ko) * TYPE[p.type].floors + 0.22) * FH[p.type] + 0.15 : 0.15;
+      const fh = FH[p.type] || (TYPE[p.type].wie && 3.5), top = fh ? Math.floor(Math.min(0.999, ko) * TYPE[p.type].floors + 0.22) * fh + 0.15 : 0.15;
       this.men.forEach((m) => {
         const u = m.o.userData, sp = run ? Math.max(0.4, Math.min(1.6, S.speed * 0.8)) : S.speed ? 0.5 : 0; m.ph += dt * 8 * sp;
         if (m.w > 0) { m.w -= dt * sp; const h = run ? Math.sin(m.ph * 1.3) : 0; u.ar.rotation.z = 1.2 + h * 0.8; u.al.rotation.z = run ? 0.9 : 0.1; u.ll.rotation.z = u.lr.rotation.z = 0; if (m.w <= 0) this.aim(m); }
@@ -458,7 +460,7 @@
   const CF = ['#f7c600', '#d4213d', '#2c6fb0', '#1f8f6a', '#ffffff'];
   function emitP(x, y, z, v, c, l, g) { const p = puffs.a[puffs.i], i = puffs.i; puffs.i = (i + 1) % puffs.n; Object.assign(p, { x, y, z, vx: v[0], vy: v[1], vz: v[2], l, g }); const q = new T.Color(c), a = puffs.m.geometry.attributes.color; a.setXYZ(i, q.r, q.g, q.b); a.needsUpdate = true; }
   function puff(o, x, y, z, n) { const v = o.localToWorld(new T.Vector3(x, y, z)); for (let i = 0; i < n; i++) emitP(v.x + Math.random() - 0.5, v.y + 0.2, v.z + Math.random() - 0.5, [Math.random() - 0.5, 0.6 + Math.random(), Math.random() - 0.5], '#cdb99a', 0.9, 0); }
-  function confetti(i, h) { const q = PLOT[i]; for (let k = 0; k < 150; k++) { const a = Math.random() * 6.28, s = 3 + Math.random() * 7; emitP(q.x, Math.min(h || 8, 60) * 0.8, q.z, [Math.cos(a) * s, 6 + Math.random() * 9, Math.sin(a) * s], CF[k % 5], 3 + Math.random(), 9); } }
+  function confetti(i, h) { const q = typeof i === 'object' ? i : PLOT[i]; for (let k = 0; k < 150; k++) { const a = Math.random() * 6.28, s = 3 + Math.random() * 7; emitP(q.x, Math.min(h || 8, 60) * 0.8, q.z, [Math.cos(a) * s, 6 + Math.random() * 9, Math.sin(a) * s], CF[k % 5], 3 + Math.random(), 9); } }
   function tickPuffs(dt) { const a = puffs.m.geometry.attributes.position; puffs.a.forEach((p, i) => { if (p.l > 0) { p.l -= dt; p.vy -= p.g * dt; const d = p.g ? Math.max(0, 1 - dt * 1.2) : 1; p.vx *= d; p.vz *= d; if (p.vy < -3) p.vy = -3; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.l <= 0) p.y = -99; } a.setXYZ(i, p.x, p.y, p.z); }); a.needsUpdate = true; }
 
   // ---------- ruch uliczny ----------
@@ -478,6 +480,7 @@
       const c = cars[i]; let tv = c.v;
       for (const d of cars) { if (d === c || d.h !== c.h || d.line !== c.line || d.dir !== c.dir) continue; const g = d.u - c.u - (d.len + c.len) / 2; if (g > -2 && g < 9) tv = Math.min(tv, Math.max(0, (g - 2.5) * 1.6)); }
       if (!c.h) for (const z of HZ) { const g = z * c.dir - c.u; if (g > 7.5 && g < 15 && cars.some((d) => d.h && d.line === z && Math.abs(d.u * d.dir - c.line) < 20 && (c.line - d.u * d.dir) * d.dir > -7)) tv = Math.min(tv, (g - 8.5) * 2); }
+      if (Dary.on()) { const v = c.h ? Math.abs(c.line) !== 175 : Math.abs(c.line) !== 210; if (v) for (let g = c.len / 2 + 2; g < c.len / 2 + 12; g += 4) { const w = (c.u + g) * c.dir; if (Dary.tramAt(c.h ? w : c.line, c.h ? c.line : w, 5)) { tv = Math.min(tv, Math.max(0, (g - c.len / 2 - 2) * 0.9)); break; } } }
       if (c.truck && c.wait > 0) { const g = c.stop - c.u; if (g < 24) tv = Math.min(tv, Math.max(0, g * 0.8)); if (g < 0.8) { c.wait -= dt; tv = 0; } }
       c.s += clamp(tv - c.s, -22 * dt, 6 * dt); if (c.s < 0) c.s = 0; c.u += c.s * dt;
       const lim = c.lim || 330; if (c.u > lim) { if (c.truck) { dispose(c.o); cars.splice(i, 1); continue; } c.u = -lim; }
@@ -582,7 +585,7 @@
 
   // ---------- synchronizacja ze stanem gry ----------
   function sync(s, dt) {
-    setCity(s.city || 'debowiec'); districtState(s.distOpen || 1);
+    setCity(s.city || 'debowiec'); districtState(s.distOpen || 1, !!s.own, s.level >= 7 || !!(s.dary && s.dary.zalew !== undefined));
     const t0 = performance.now();
     s.plots.forEach((pl, i) => {
       const w = views[i]; if (w && !w.site && w.st === pl.st && w.imp === pl.imp && w.land === pl.land && w.ty === pl.type + pl.vr) return;
@@ -602,7 +605,7 @@
             else { const g = new G(); [[-57, -50], [57, -50], [-57, 50], [57, 50]].forEach(([x, z]) => { g.box(x, 0, z, 0.25, 1.4, 0.25, '#d4213d'); }); g.box(13.4, 0, 50.4, 0.15, 4.6, 0.15, '#8d9194'); g.box(18.6, 0, 50.4, 0.15, 4.6, 0.15, '#8d9194'); v.o.add(g.mesh()); const t = M.sign(_('TEREN INWESTYCYJNY MIASTA') + '\n' + TYPE[pl.mega].n, 5.2, 2.2, '#f2f0ea', '#17181a'); t.position.set(16, 3.3, 50.5); v.o.add(t); v.h = 5; }
           } else { v.lawn = true; lawn.dirty = true; }
           if (pl.mega) { /* gotowe */ } else if (pl.st === 'built') { const b = addCopy(v, q, pl.type, pl.vr) || M.finished(pl.type, pl.vr); if (!v.cp) v.o.add(b); v.b = b; v.h = b.userData.H; if (pl.imp) v.o.add(extras(b, pl, q.ry)); } else if (pl.st === 'ruin') { if (!addCopy(v, q, 'ruin', pl.vr || 1)) v.o.add(M.finished('ruin', pl.vr || 1)); }
-          else { const R = rng(i + 3), L = []; for (let k = 0; k < 8; k++) L.push(['krzak', -12 + R() * 24, 0, -12 + R() * 22, R() * 6, 0.6 + R() * 0.7]); L.push(['tabliczka', 10.8, 0, 12]); if (R() < 0.6) L.push([R() < 0.5 ? 'drzewo_a' : 'drzewo_b', -10 + R() * 4, 0, -9, R() * 6, 1 + R() * 0.5]); if (R() < 0.35) L.push(['glaz', 6 + R() * 5, 0, -8 + R() * 6, R() * 6, 0.5]); v.o.add(M.kit(L)); const t = pl.land ? M.sign(_('TWOJA DZIAŁKA'), 2.8, 0.9, '#1f8f6a', '#ffffff') : M.sign(_f('DZIAŁKA {0}', i + 1), 2.8, 0.9, '#f2f0ea', '#17181a'); t.position.set(10.8, 1.6, 12.04); v.o.add(t); }
+          else if (pl.st !== 'zielen') { const R = rng(i + 3), L = []; for (let k = 0; k < 8; k++) L.push(['krzak', -12 + R() * 24, 0, -12 + R() * 22, R() * 6, 0.6 + R() * 0.7]); L.push(['tabliczka', 10.8, 0, 12]); if (R() < 0.6) L.push([R() < 0.5 ? 'drzewo_a' : 'drzewo_b', -10 + R() * 4, 0, -9, R() * 6, 1 + R() * 0.5]); if (R() < 0.35) L.push(['glaz', 6 + R() * 5, 0, -8 + R() * 6, R() * 6, 0.5]); v.o.add(M.kit(L)); const t = pl.land ? M.sign(_('TWOJA DZIAŁKA'), 2.8, 0.9, '#1f8f6a', '#ffffff') : M.sign(_f('DZIAŁKA {0}', i + 1), 2.8, 0.9, '#f2f0ea', '#17181a'); t.position.set(10.8, 1.6, 12.04); v.o.add(t); }
           // gotowa działka się nie rusza, więc jej macierze liczymy raz (oprócz wielkich obiektów, gdzie jeździ np. pociąg)
           if (!pl.mega) { v.o.updateMatrixWorld(true); v.o.matrixWorldAutoUpdate = false; }
         }
@@ -611,9 +614,10 @@
     });
     for (let i = s.plots.length; i < views.length; i++) { if (views[i]) killView(views[i]); }
     views.length = Math.min(views.length, s.plots.length);
+    for (const k in town) if (!town[k].L.length && k.startsWith('b_t_')) { town[k].drop(); delete town[k]; M.forget(k); }
     buildHQ(s);
   }
-  function reset() { S.dn = 0; Life.reset(); views.forEach(killView); views.length = 0; clearSheets(); hqSig = ''; for (let i = cars.length - 1; i >= 0; i--) if (cars[i].truck) { dispose(cars[i].o); cars.splice(i, 1); } }
+  function reset() { S.dn = 0; Life.reset(); Dary.reset(); views.forEach(killView); views.length = 0; clearSheets(); hqSig = ''; for (let i = cars.length - 1; i >= 0; i--) if (cars[i].truck) { dispose(cars[i].o); cars.splice(i, 1); } }
 
   // ---------- kamera i sterowanie ----------
   const ray = new T.Raycaster(), box = new T.Box3(), hit = new T.Vector3();
@@ -640,7 +644,7 @@
     const typing = () => { const a = document.activeElement; return a && /INPUT|SELECT|TEXTAREA/.test(a.tagName); };
     addEventListener('keydown', (e) => { if (!typing() && !e.ctrlKey && !e.metaKey && !e.altKey) ctl.keys[e.code] = true; }); addEventListener('keyup', (e) => { ctl.keys[e.code] = false; }); addEventListener('blur', () => { ctl.keys = {}; });
   }
-  const climb = (d) => { wk.gy = clamp(wk.gy + d * 1.75, 1.75, 180); };
+  const climb = (d) => { wk.gy = clamp(wk.gy + d * 1.75, 1.75, 240); };
   // podnoszenie kamery: patrzymy na wyższe piętra zamiast na ulicę
   const lift = (d) => { ctl.gy = clamp(ctl.gy + d, 0, YMAX); };
   const lookH = (h) => (h > 24 ? h * 0.45 : 0);
@@ -688,7 +692,7 @@
     rain = new T.LineSegments(mkp(1700, 130, true), new T.LineBasicMaterial({ color: '#c8dbe8', transparent: true, opacity: 0.42, fog: false })); snow = new T.Points(mkp(1500, 130), new T.PointsMaterial({ color: '#ffffff', size: 0.42, transparent: true, opacity: 0.9, map: glow(), depthWrite: false })); [rain, snow].forEach((q) => { q.userData.o = 0; q.visible = false; q.frustumCulled = false; scene.add(q); });
     // bryły rzucające cień istnieją tylko na czas rysowania mapy cieni
     castG = grp(scene); castG.visible = false; const sr = R3.shadowMap.render; R3.shadowMap.render = (...a) => { castG.visible = true; try { sr.apply(R3.shadowMap, a); } finally { castG.visible = false; } };
-    world(); traffic(); initPuffs(); warmUp();
+    Dary.init({ scene, cars }); world(); traffic(); initPuffs(); warmUp();
     const h = new G(), e = 14; [[0, e, 2 * e, 0.35], [0, -e, 2 * e, 0.35], [e, 0, 0.35, 2 * e], [-e, 0, 0.35, 2 * e]].forEach((q) => h.box(q[0], 0, q[1], q[2], 0.3, q[3], '#f7c600')); hover = new T.Mesh(h.geo(), new T.MeshBasicMaterial({ color: '#f7c600' })); hover.visible = false; scene.add(hover); S.sel = new T.Mesh(h.geo(), new T.MeshBasicMaterial({ color: '#ffffff' })); S.sel.visible = false; scene.add(S.sel);
     initPost(); try { PP.on = localStorage.getItem('fundament-efekty') !== '0'; } catch (e) { /* brak */ }
     input(); resize(); addEventListener('resize', resize); new ResizeObserver(resize).observe(canvas.parentElement);
@@ -793,7 +797,7 @@
   const frame = { n: 0, t: 0 };
   let insNow = 0, insB = 0;
   function render(s, dt, speed) {
-    state = s; S.speed = speed; sync(s, dt); tickTraffic(Math.min(0.05, dt)); tickPuffs(dt); moveCam(dt); light(dt); Life.tick(s, dt);
+    state = s; S.speed = speed; sync(s, dt); tickTraffic(Math.min(0.05, dt)); tickPuffs(dt); moveCam(dt); light(dt); Life.tick(s, dt); Dary.tick(s, dt);
     insNow += ((S.walk ? 0 : S.inset) - insNow) * Math.min(1, dt * 7); insB += ((S.walk ? 0 : S.insetB) - insB) * Math.min(1, dt * 7); const w = S.vw || 1, h = S.vh || 1; if (Math.abs(insNow) > 1 || Math.abs(insB) > 1) cam.setViewOffset(w, h, insNow / 2, insB / 2, w, h); else if (cam.view && cam.view.enabled) cam.clearViewOffset();
     cam.updateMatrixWorld(); drawCopies();
     if (S.hv && !S.walk && !S.title) { const i = pick(S.hv[0], S.hv[1]); canvas.style.cursor = i === null ? 'grab' : 'pointer'; hover.visible = typeof i === 'number'; if (hover.visible) { hover.position.set(PLOT[i].x, 0.05, PLOT[i].z); hover.scale.setScalar((PLOT[i].r || 14) / 14); } } else { hover.visible = false; canvas.style.cursor = S.walk ? 'move' : 'grab'; }
@@ -808,6 +812,6 @@
     if (dt < 0.25 && !document.hidden) { frame.n++; frame.t += dt; if (frame.n >= 90) { const f = frame.n / frame.t; S.fps = f; if (f < 26 && PP.on && PP.ok && !PP.auto) { PP.auto = true; plain(); } else if (f < 26 && S.q > 0.6) { S.q = Math.max(0.6, S.q - 0.2); if (S.q < 0.7) sun.shadow.mapSize.set(1024, 1024), sun.shadow.map && (sun.shadow.map.dispose(), sun.shadow.map = null); resize(); } else if (f > 56 && S.q < 1 && (S.ups = (S.ups || 0) + 1) <= 3) { S.q = Math.min(1, S.q + 0.2); resize(); } frame.n = 0; frame.t = 0; } }
   }
   // środek dzielnicy, dla kamery i etykiet
-  const distCenter = (d) => { const b = DIST[d].blocks, c = b.map(([q, r]) => bc(q, r)); return { x: c.reduce((a, v) => a + v[0], 0) / c.length, z: c.reduce((a, v) => a + v[1], 0) / c.length, w: Math.max(...c.map((v) => v[0])) - Math.min(...c.map((v) => v[0])) + Math.max(...c.map((v) => v[1])) - Math.min(...c.map((v) => v[1])) }; };
-  window.Scene3D = { setCity, post: PP, init, render, reset, focus, walk, climb, lift, project, delivery, confetti, distCenter, S, ctl, wk, views, PLOT, cars, info: () => R3.info.render, get cam() { return cam; } };
+  const distCenter = (d) => { const b = (d === 'own' ? OWN : DIST[d]).blocks, c = b.map(([q, r]) => bc(q, r)); return { x: c.reduce((a, v) => a + v[0], 0) / c.length, z: c.reduce((a, v) => a + v[1], 0) / c.length, w: Math.max(...c.map((v) => v[0])) - Math.min(...c.map((v) => v[0])) + Math.max(...c.map((v) => v[1])) - Math.min(...c.map((v) => v[1])) }; };
+  window.Scene3D = { setCity, post: PP, init, render, reset, focus, walk, climb, lift, project, delivery, confetti, confettiAt: (c, h) => confetti(c, h), darAt: (k) => Dary.AT[k], distCenter, S, ctl, wk, views, PLOT, cars, info: () => R3.info.render, get cam() { return cam; } };
 })();

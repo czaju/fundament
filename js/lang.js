@@ -12,7 +12,7 @@
   function detect() {
     if (!browser) { const e = typeof process !== 'undefined' && process.env && process.env.FUNDAMENT_LANG; return LANGS[e] ? e : 'pl'; } // testy w Node: po polsku, chyba że FUNDAMENT_LANG=en/de
     try { const v = localStorage.getItem(KEY); if (LANGS[v]) return v; } catch (e) { /* brak pamięci */ }
-    const l = ((navigator.languages && navigator.languages[0]) || navigator.language || 'pl').toLowerCase();
+    const l = (window.GameLocale || (navigator.languages && navigator.languages[0]) || navigator.language || 'pl').toLowerCase();
     return l.startsWith('pl') ? 'pl' : l.startsWith('de') ? 'de' : 'en';
   }
   const code = detect(), idx = code === 'en' ? 0 : code === 'de' ? 1 : -1;
@@ -36,7 +36,7 @@
   const days = (n) => n + ' ' + plural(n, ['dzień', 'dni', 'dni'], ['day', 'days'], ['Tag', 'Tage']);
 
   // nazwy w środku zdania: po niemiecku rzeczowniki zostają wielką literą
-  const lc = (s) => (code === 'de' ? s : String(s).toLowerCase());
+  const lc = (s) => (code === 'de' ? s : String(s).replace(/„[^”]*”|“[^”]*”|[^„“]+/g, (m) => (/^[„“]/.test(m) ? m : m.toLowerCase()))); // nazwa własna w cudzysłowie zostaje
   // gotowy formater na każdą dokładność: tworzenie go od nowa przy każdej liczbie kosztowało więcej niż reszta panelu
   const NF = {}, num = (v, d) => (NF[d || 0] || (NF[d || 0] = new Intl.NumberFormat(LOC[code], { maximumFractionDigits: d || 0 }))).format(Number(v));
   // skróty dużych kwot
