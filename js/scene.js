@@ -40,15 +40,21 @@
     const g = new T.ShapeGeometry(s); g.rotateX(-Math.PI / 2); const m = new T.Mesh(g, mat); m.receiveShadow = true; return m;
   }
 
+  // Płaskie pola leżą ledwie centymetry nad trawą i z daleka karta graficzna nie rozróżnia tych wysokości (trawa przebijała paskami).
+  // Dlatego malujemy je zaraz po trawie, jedno na drugim, bez porównywania głębi; głębię zapisują, więc reszta świata działa jak zwykle.
+  let paint = null;
+  function painted(geo, order) { if (!paint) { paint = M.twin(solid); paint.depthFunc = T.AlwaysDepth; } const m = geo.mesh(paint, false); m.renderOrder = order; return m; }
+
   // ---------- świat ----------
   function world() {
     grass = new T.MeshLambertMaterial({ map: noiseTex('#7c9055', '#5c7440', 1) }); grass.map.repeat.set(1 / 14, 1 / 14);
     dirt = new T.MeshLambertMaterial({ map: noiseTex('#a58763', '#7d6143', 1) }); dirt.map.repeat.set(1 / 9, 1 / 9);
     [[grass, '.88'], [dirt, '.5']].forEach(([m, k]) => { m.onBeforeCompile = (sh) => { sh.uniforms.uSnow = U.snow; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSnow;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.95),uSnow*' + k + ');'); }; m.customProgramCacheKey = () => 'snow' + k; });
-    const g0 = flatShape(1500, 1500, PLOT.map((p) => ({ x: p.x, z: p.z, w: 28, d: 28 })), grass); g0.position.y = -0.04; scene.add(g0);
-    const g = new G(), gl = new G(), AS = '#55585b', SW = '#b9b5aa', LN = '#ece9df';
+    // otwory tylko pod działkami; teren wielkiej inwestycji ma własną nawierzchnię na wierzchu, a zanim się pojawi, przez otwór widać by było niebo
+    const g0 = flatShape(1500, 1500, PLOT.filter((p) => !p.mega).map((p) => ({ x: p.x, z: p.z, w: 28, d: 28 })), grass); g0.position.y = -0.04; g0.renderOrder = -3; scene.add(g0);
+    const g = new G(), gl = new G(), fl = new G(), AS = '#55585b', SW = '#b9b5aa', LN = '#ece9df';
     const hz = HZ, vx = VX;
-    const slab = (x, z, w, d, y, c, p) => g.quad([x - w / 2, y, z + d / 2], [x + w / 2, y, z + d / 2], [x + w / 2, y, z - d / 2], [x - w / 2, y, z - d / 2], c, p);
+    const slab = (x, z, w, d, y, c, p, o) => (o || g).quad([x - w / 2, y, z + d / 2], [x + w / 2, y, z + d / 2], [x + w / 2, y, z - d / 2], [x - w / 2, y, z - d / 2], c, p);
     hz.forEach((z) => { const L = HL(z); slab(0, z, 2 * L, 10, 0, AS, 9); for (let x = -L + 9; x < L - 6; x += 6) if (!vx.some((v) => Math.abs(v - x) < 8)) slab(x, z, 3, 0.18, 0.02, LN, 9); });
     vx.forEach((x) => { const L = VL(x), cuts = [-L, ...hz, L]; for (let i = 0; i < cuts.length - 1; i++) { const a = cuts[i] + (i ? 5 : 0), b = cuts[i + 1] - (i < cuts.length - 2 ? 5 : 0); slab(x, (a + b) / 2, 10, b - a, 0, AS, 9); for (let z = a + 5; z < b - 4; z += 6) slab(x, z, 0.18, 3, 0.02, LN, 9); } hz.forEach((z) => { [-1, 1].forEach((s) => { for (let i = 0; i < 6; i++) { slab(x - 3.9 + i * 1.56, z + s * 6.6, 0.8, 2, 0.025, LN, 9); slab(x + s * 6.6, z - 3.9 + i * 1.56, 2, 0.8, 0.025, LN, 9); } }); }); });
     // dojazdy do terenów wielkich inwestycji
@@ -56,7 +62,8 @@
     for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) { const [x, z] = bc(c, r); g.box(x, 0, z + 29, 60, 0.14, 2, SW, { p: 2 }); g.box(x, 0, z - 29, 60, 0.14, 2, SW, { p: 2 }); g.box(x + 29, 0, z, 2, 0.14, 56, SW, { p: 2 }); g.box(x - 29, 0, z, 2, 0.14, 56, SW, { p: 2 }); }
     // pola za miastem
     const R = rng(11), F = ['#b9ad5c', '#8f9f4c', '#c9b76a', '#75914a', '#a8945a'];
-    for (let i = 0; i < 60; i++) { const a = R() * 6.28, d = 270 + R() * 300, x = Math.cos(a) * d * 1.15, z = Math.sin(a) * d; if ((Math.abs(x) < 262 && Math.abs(z) < 228) || inMega(x, z, 30)) continue; slab(x, z, 50 + R() * 70, 40 + R() * 60, -0.03 + i * 0.0004, F[i % 5], 2); }
+    for (let i = 0; i < 60; i++) { const a = R() * 6.28, d = 270 + R() * 300, x = Math.cos(a) * d * 1.15, z = Math.sin(a) * d; if ((Math.abs(x) < 262 && Math.abs(z) < 228) || inMega(x, z, 30)) continue; slab(x, z, 50 + R() * 70, 40 + R() * 60, -0.03, F[i % 5], 2, fl); }
+    scene.add(painted(fl, -2));
     S.hills = new T.Mesh(new T.BufferGeometry(), hillsMat()); scene.add(S.hills);
     const m = g.mesh(solid, false); scene.add(m);
 
@@ -102,7 +109,7 @@
     const R = rng(31), F = ['#b9ad5c', '#8f9f4c', '#c9b76a', '#75914a', '#a8945a'];
     DL.forEach((D, d) => {
       if (!d) { dg.push(null); return; }
-      let sg = null; const op = new G(), lk = new G(), b = new M.B(40 + d), og = grp(scene), lg = grp(scene);
+      let sg = null; const op = new G(), lk = new G(), fl = new G(), b = new M.B(40 + d), og = grp(scene), lg = grp(scene);
       D.blocks.forEach(([c, r], k) => {
         const [x, z] = bc(c, r);
         op.box(x, 0, z + 29, 60, 0.14, 2, SW, { p: 2 }); op.box(x, 0, z - 29, 60, 0.14, 2, SW, { p: 2 }); op.box(x + 29, 0, z, 2, 0.14, 56, SW, { p: 2 }); op.box(x - 29, 0, z, 2, 0.14, 56, SW, { p: 2 });
@@ -114,12 +121,12 @@
         }
         // pole: dwa pasy upraw w poprzek kwartału i miedza
         const rot = (k + d) % 2, a = F[(d * 2 + k) % 5], e = F[(d * 2 + k + 2) % 5];
-        const fq = (x0, z0, x1, z1, cc) => lk.quad([x0, -0.02, z1], [x1, -0.02, z1], [x1, -0.02, z0], [x0, -0.02, z0], cc, 2);
+        const fq = (x0, z0, x1, z1, cc) => fl.quad([x0, -0.02, z1], [x1, -0.02, z1], [x1, -0.02, z0], [x0, -0.02, z0], cc, 2);
         if (rot) { fq(x - 30, z - 30, x - 1, z + 30, a); fq(x + 1, z - 30, x + 30, z + 30, e); lk.box(x, -0.02, z, 2, 0.06, 60, '#7d9a4d'); } else { fq(x - 30, z - 30, x + 30, z - 1, a); fq(x - 30, z + 1, x + 30, z + 30, e); lk.box(x, -0.02, z, 60, 0.06, 2, '#7d9a4d'); }
         if (R() < 0.7) lg.add(M.kit(Array.from({ length: 4 }, () => ['bela', x - 22 + R() * 44, 0, z - 22 + R() * 44, R() * 3, 1.1])));
         if (k === 0) { const t = M.sign(_('TEREN POD ZABUDOWĘ') + '\n' + D.n.toUpperCase(), 7, 2.6, '#f7c600', '#17181a'); t.position.set(x, 2.6, z + 31); lg.add(t); sg = t; lk.box(x - 3.2, 0, z + 30.95, 0.16, 3.9, 0.16, '#3d4145'); lk.box(x + 3.2, 0, z + 30.95, 0.16, 3.9, 0.16, '#3d4145'); }
       });
-      og.add(op.mesh()); lg.add(lk.mesh());
+      og.add(op.mesh()); lg.add(painted(fl, -1), lk.mesh());
       og.visible = false; dg.push({ og, lg, sg, blocks: D.blocks });
     });
   }
@@ -661,7 +668,7 @@
     }
     if (S.title) { ctl.gyaw += dt * 0.045; } else { if (f || r) panBy(-r * dt * 900, f * dt * 900); if (q) ctl.gyaw += q * dt * 1.5; const up = (k.PageUp || k.KeyT ? 1 : 0) - (k.PageDown || k.KeyG ? 1 : 0) + (S.lift || 0); if (up) lift(up * dt * (25 + ctl.gd * 0.2)); if (k.KeyR) ctl.gp = clamp(ctl.gp + dt, 0.1, 1.5); if (k.KeyF) ctl.gp = clamp(ctl.gp - dt, 0.1, 1.5); if (k.Equal || k.NumpadAdd) ctl.gd = clamp(ctl.gd * (1 - dt), 22, DMAX); if (k.Minus || k.NumpadSubtract) ctl.gd = clamp(ctl.gd * (1 + dt), 22, DMAX); }
     const e = 1 - Math.exp(-dt * 8); ctl.x += (ctl.gx - ctl.x) * e; ctl.z += (ctl.gz - ctl.z) * e; ctl.y += (ctl.gy - ctl.y) * e; ctl.d += (ctl.gd - ctl.d) * e; ctl.yaw += (ctl.gyaw - ctl.yaw) * e; ctl.pitch += (ctl.gp - ctl.pitch) * e;
-    const cp = Math.cos(ctl.pitch); cam.position.set(ctl.x + Math.sin(ctl.yaw) * cp * ctl.d, Math.max(1.5, Math.sin(ctl.pitch) * ctl.d + 2 + ctl.y), ctl.z + Math.cos(ctl.yaw) * cp * ctl.d); cam.lookAt(ctl.x, 2 + ctl.y + (ctl.ly || 0), ctl.z); setCam(1, 40);
+    const cp = Math.cos(ctl.pitch); cam.position.set(ctl.x + Math.sin(ctl.yaw) * cp * ctl.d, Math.max(1.5, Math.sin(ctl.pitch) * ctl.d + 2 + ctl.y), ctl.z + Math.cos(ctl.yaw) * cp * ctl.d); cam.lookAt(ctl.x, 2 + ctl.y + (ctl.ly || 0), ctl.z); setCam(clamp(ctl.d * 0.02, 1, 8), 40); // im dalej kamera, tym dalej początek widoku: głębia jest wtedy dokładniejsza
   }
   function setCam(near, fov) { if (cam.near !== near || cam.fov !== fov) { cam.near = near; cam.fov = fov; cam.updateProjectionMatrix(); } }
   function focus(i, d) {
