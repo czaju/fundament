@@ -660,15 +660,7 @@
       const bob = (f || r) && wk.y < 2 ? Math.sin(performance.now() * 0.011) * 0.045 : 0; cam.position.set(wk.x, wk.y + bob, wk.z); cam.rotation.set(wk.pitch, wk.yaw, 0, 'YXZ'); setCam(0.25, 62); return;
     }
     if (S.title) { ctl.gyaw += dt * 0.045; } else { if (f || r) panBy(-r * dt * 900, f * dt * 900); if (q) ctl.gyaw += q * dt * 1.5; const up = (k.PageUp || k.KeyT ? 1 : 0) - (k.PageDown || k.KeyG ? 1 : 0) + (S.lift || 0); if (up) lift(up * dt * (25 + ctl.gd * 0.2)); if (k.KeyR) ctl.gp = clamp(ctl.gp + dt, 0.1, 1.5); if (k.KeyF) ctl.gp = clamp(ctl.gp - dt, 0.1, 1.5); if (k.Equal || k.NumpadAdd) ctl.gd = clamp(ctl.gd * (1 - dt), 22, DMAX); if (k.Minus || k.NumpadSubtract) ctl.gd = clamp(ctl.gd * (1 + dt), 22, DMAX); }
-    if (S.tour && !S.title) {
-      // przelot kamery: powolny obrót i co kilka sekund kolejna budowa
-      ctl.gyaw += dt * 0.09; S.tourT = (S.tourT || 0) - dt;
-      if (S.tourT <= 0 && state) {
-        S.tourT = 9; const L = state.projects.map((p) => p.plot), list = L.length ? L : state.plots.filter((p) => p.st === 'built').map((p) => p.id);
-        if (list.length) { S.tourI = ((S.tourI || 0) + 1) % list.length; const i = list[S.tourI], p = PLOT[i]; ctl.gx = p.x; ctl.gz = p.z; const h = views[i] ? views[i].h : 10; ctl.gy = lookH(h); ctl.gd = p.r ? clamp(150 + h * 0.8, 200, 300) : clamp(60 + h * 1.4, 60, 290); ctl.gp = 0.4; }
-      }
-    }
-    const e = 1 - Math.exp(-dt * (S.tour ? 0.7 : 8)); ctl.x += (ctl.gx - ctl.x) * e; ctl.z += (ctl.gz - ctl.z) * e; ctl.y += (ctl.gy - ctl.y) * e; ctl.d += (ctl.gd - ctl.d) * e; ctl.yaw += (ctl.gyaw - ctl.yaw) * e; ctl.pitch += (ctl.gp - ctl.pitch) * e;
+    const e = 1 - Math.exp(-dt * 8); ctl.x += (ctl.gx - ctl.x) * e; ctl.z += (ctl.gz - ctl.z) * e; ctl.y += (ctl.gy - ctl.y) * e; ctl.d += (ctl.gd - ctl.d) * e; ctl.yaw += (ctl.gyaw - ctl.yaw) * e; ctl.pitch += (ctl.gp - ctl.pitch) * e;
     const cp = Math.cos(ctl.pitch); cam.position.set(ctl.x + Math.sin(ctl.yaw) * cp * ctl.d, Math.max(1.5, Math.sin(ctl.pitch) * ctl.d + 2 + ctl.y), ctl.z + Math.cos(ctl.yaw) * cp * ctl.d); cam.lookAt(ctl.x, 2 + ctl.y + (ctl.ly || 0), ctl.z); setCam(1, 40);
   }
   function setCam(near, fov) { if (cam.near !== near || cam.fov !== fov) { cam.near = near; cam.fov = fov; cam.updateProjectionMatrix(); } }
@@ -818,7 +810,6 @@
     U.time.value += dt; if (S.deco) S.deco.userData.tick(U.time.value);
     sky.position.set(cam.position.x, 0, cam.position.z); // kopuła nieba zawsze wokół kamery, inaczej daleko od centrum robi się czarna dziura
     if (PP.wait) plainStep(); draw(); if (warm && --warm.userData.n < 0) { scene.remove(warm); warm.children[0].geometry.dispose(); S.keep = warm; warm = null; }
-    if (S.snap) { const cb = S.snap; S.snap = null; cb(canvas.toDataURL('image/png')); }
     // automatyczne obniżenie jakości na słabszym sprzęcie
     if (dt < 0.25 && !document.hidden) { frame.n++; frame.t += dt; if (frame.n >= 90) { const f = frame.n / frame.t; S.fps = f; if (f < 26 && PP.on && PP.ok && !PP.auto) { PP.auto = true; plain(); } else if (f < 26 && S.q > 0.6) { S.q = Math.max(0.6, S.q - 0.2); if (S.q < 0.7) sun.shadow.mapSize.set(1024, 1024), sun.shadow.map && (sun.shadow.map.dispose(), sun.shadow.map = null); resize(); } else if (f > 56 && S.q < 1 && (S.ups = (S.ups || 0) + 1) <= 3) { S.q = Math.min(1, S.q + 0.2); resize(); } frame.n = 0; frame.t = 0; } }
   }

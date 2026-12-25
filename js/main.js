@@ -152,10 +152,6 @@
     },
     hirebot() { s.auto.hire = !s.auto.hire; }, mech() { s.auto.serw = !s.auto.serw; },
     reno(v) { if (say(Sim.renovate(s, +v))) Sfx.ok(); },
-    photo() { if (S3.S.walk) A.walkoff(); UI.tab = null; UI.plot = null; document.body.classList.add('photo'); $('photobar').hidden = false; },
-    photooff() { document.body.classList.remove('photo'); $('photobar').hidden = true; S3.S.tour = false; $('tourb').setAttribute('aria-pressed', 'false'); },
-    tour(v, b) { S3.S.tour = !S3.S.tour; S3.S.tourT = 0; b.setAttribute('aria-pressed', S3.S.tour); },
-    snap() { S3.S.snap = (url) => { const n = 'fundament-' + Sim.dateOf(s.day).toISOString().slice(0, 10) + '.png'; UI.dialog({ t: _('Zdjęcie gotowe'), esc: 0, h: `<img src="${url}" alt="${_('Zdjęcie miasta')}" style="width:100%;border-radius:4px"><p style="margin-top:10px"><a class="b go" href="${url}" download="${n}" style="display:block;text-align:center;text-decoration:none">${_('Pobierz zdjęcie')}</a></p><p class="mut">${_('Jeśli plik się nie pobrał, kliknij obraz prawym przyciskiem i wybierz „Zapisz obraz jako”.')}</p>`, o: [[_('Zamknij'), null]] }); Sfx.done(); }; },
     buyfirm(v) { const a = Sim.firmAssets(s, v), c = Sim.firmValue(s, v); UI.dialog({ t: _f('Przejąć {0}?', UI.esc(v)), esc: 0, h: `<p>${_f('Zapłacisz {0}.', UI.zl(c))}</p><dl><dt>${_('Budynki na wynajem')}</dt><dd>${a.b.length}</dd><dt>${_('Rozpoczęte budowy do dokończenia')}</dt><dd>${a.r.length}</dd></dl><p class="mut">${_('Firma zniknie z przetargów i przestanie zajmować działki w mieście.')}</p>`, o: [[_('Jeszcze nie'), null, 'go'], [_('Przejmij'), () => { const r = Sim.buyFirm(s, v); if (say(r)) Sfx.done(); }]] }); },
     kreo(v) { const o = s.offers.find((x) => x.id === +v); if (o && o.br) Kreator.show(s, { offer: o }); }, krep(v) { Kreator.show(s, { plot: +v }); }, kren() { Kreator.show(s, {}); }, kreed(k) { Kreator.show(s, { key: k }); },
     krex(k) { const n = TYPE[k] && TYPE[k].n; UI.dialog({ t: _('Usunąć projekt?'), esc: 0, h: `<p>${_f('{0} zniknie z biura projektowego. Budynki, które już stoją, zostaną.', n)}</p>`, o: [[_('Zostaw'), null, 'go'], [_('Usuń'), () => { Sim.dropDesign(s, k); }, 'red']] }); },
@@ -236,7 +232,7 @@
   addEventListener('keydown', (e) => {
     const qi = e.target && e.target.dataset && e.target.dataset.qin; if (qi && e.key === 'Enter' && playing) { e.preventDefault(); A.buyq(qi); if (!s.over) Sim.quick(s); events(); UI.refresh(); UI.top(); return; }
     if (!playing || UI.busy || /INPUT|SELECT/.test((document.activeElement || {}).tagName || '') || e.ctrlKey || e.metaKey) return;
-    if (e.code === 'Space') { e.preventDefault(); UI.speed = UI.speed ? 0 : 1; } if (e.key >= '1' && e.key <= '4') UI.speed = [1, 2, 4, 8][e.key - 1]; if (e.code === 'Escape') { if (S3.S.walk) A.walkoff(); else if (document.body.classList.contains('photo')) A.photooff(); else A.close(); UI.refresh(); } if (e.code === 'KeyM' && !S3.S.walk) { A.tab('miasto'); UI.refresh(); } if (e.code === 'KeyN') { UI.miniOn = !UI.miniOn; try { localStorage.setItem('fundament-mapa', UI.miniOn ? '1' : '0'); } catch (x) { /* brak */ } } if (e.code === 'KeyP') { if (document.body.classList.contains('photo')) A.photooff(); else A.photo(); UI.refresh(); }
+    if (e.code === 'Space') { e.preventDefault(); UI.speed = UI.speed ? 0 : 1; } if (e.key >= '1' && e.key <= '4') UI.speed = [1, 2, 4, 8][e.key - 1]; if (e.code === 'Escape') { if (S3.S.walk) A.walkoff(); else A.close(); UI.refresh(); } if (e.code === 'KeyM' && !S3.S.walk) { A.tab('miasto'); UI.refresh(); } if (e.code === 'KeyN') { UI.miniOn = !UI.miniOn; try { localStorage.setItem('fundament-mapa', UI.miniOn ? '1' : '0'); } catch (x) { /* brak */ } }
   });
   const fw = $('fwd'); fw.addEventListener('pointerdown', () => { S3.S.pad = 1; }); ['pointerup', 'pointerleave', 'pointercancel'].forEach((n) => fw.addEventListener(n, () => { S3.S.pad = 0; }));
   // przyciski wysokości kamery działają, dopóki się je trzyma

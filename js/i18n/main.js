@@ -40,8 +40,6 @@ Lang.add({
   'Kamera wyżej (T)': ['Camera up (T)', 'Kamera hoch (T)'],
   'Opuść kamerę': ['Lower camera', 'Kamera senken'],
   'Kamera niżej (G)': ['Camera down (G)', 'Kamera runter (G)'],
-  'Zrób zdjęcie': ['Take photo', 'Foto machen'],
-  'Przelot kamery': ['Camera fly-by', 'Kameraflug'],
   'Wróć do gry': ['Back to game', 'Zurück zum Spiel'],
 
   // ---------- przyciski w dialogach ----------
@@ -127,10 +125,6 @@ Lang.add({
   'Płacę': ['Pay', 'Zahlen'],
   'Zwolnić brygadzistę?': ['Fire the foreman?', 'Vorarbeiter entlassen?'],
   '{0} ma poziom {1}. Odprawa to {2}.': ['{0} is level {1}. Severance pay is {2}.', '{0} hat Stufe {1}. Die Abfindung beträgt {2}.'],
-  'Zdjęcie gotowe': ['Photo ready', 'Foto fertig'],
-  'Zdjęcie miasta': ['Photo of the city', 'Foto der Stadt'],
-  'Pobierz zdjęcie': ['Download photo', 'Foto herunterladen'],
-  'Jeśli plik się nie pobrał, kliknij obraz prawym przyciskiem i wybierz „Zapisz obraz jako”.': ["If the file didn't download, right-click the image and choose “Save image as”.", 'Wenn die Datei nicht heruntergeladen wurde, klicke mit der rechten Maustaste auf das Bild und wähle „Bild speichern unter“.'],
   'Przejąć {0}?': ['Take over {0}?', '{0} übernehmen?'],
   'Zapłacisz {0}.': ["You'll pay {0}.", 'Du zahlst {0}.'],
   'Budynki na wynajem': ['Rental buildings', 'Mietgebäude'],
