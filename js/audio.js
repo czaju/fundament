@@ -1,14 +1,19 @@
 // Dźwięki syntezowane na żywo, bez plików.
 (function () {
   'use strict';
-  let ac = null, out = null, amb = null, on = true, next = 0;
+  let ac = null, out = null, amb = null, on = true, next = 0, stale = false;
   try { on = localStorage.getItem('fundament-dzwiek') !== '0'; } catch (e) { /* brak pamięci */ }
-  function wake() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
-    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    ac = new C(); out = ac.createGain(); out.gain.value = on ? 0.5 : 0; out.connect(ac.destination);
+  const resume = () => { if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); };
+  // iOS po powrocie z innej aplikacji potrafi zgłaszać 'running', choć nic nie słychać, a resume() nie pomaga.
+  // Dlatego po pobycie w tle albo przerwaniu (rozmowa, Siri, reklama) pierwsze dotknięcie buduje dźwięk od nowa.
+  // Robi to koniec dotknięcia, bo dopiero jego iOS uznaje za gest.
+  function wake(e) {
+    if (ac && stale && e.type !== 'pointerdown') { const old = ac; ac = null; old.onstatechange = null; old.close().catch(() => {}); }
+    if (ac) { resume(); return; }
+    stale = false; const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    ac = new C(); ac.onstatechange = () => { if (ac && ac.state === 'interrupted') stale = true; }; out = ac.createGain(); out.gain.value = on ? 0.5 : 0; out.connect(ac.destination);
     const b = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * 0.985 + (Math.random() * 2 - 1) * 0.015; d[i] = l * 3; }
-    const s = ac.createBufferSource(); s.buffer = b; s.loop = true; amb = ac.createGain(); amb.gain.value = 0.05; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; s.connect(f); f.connect(amb); amb.connect(out); s.start();
+    const s = ac.createBufferSource(); s.buffer = b; s.loop = true; amb = ac.createGain(); amb.gain.value = 0.05; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; s.connect(f); f.connect(amb); amb.connect(out); s.start(); resume();
   }
   function tone(f, t, len, v, type, f2) { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), a = ac.currentTime + t; o.type = type || 'sine'; o.frequency.setValueAtTime(f, a); if (f2) o.frequency.exponentialRampToValueAtTime(f2, a + len); g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(v, a + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, a + len); o.connect(g); g.connect(out); o.start(a); o.stop(a + len + 0.02); }
   function noise(t, len, v, fr, q) { if (!ac) return; const n = Math.floor(ac.sampleRate * len), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); const s = ac.createBufferSource(); s.buffer = b; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fr; f.Q.value = q || 1; const g = ac.createGain(); g.gain.value = v; s.connect(f); f.connect(g); g.connect(out); s.start(ac.currentTime + t); }
@@ -37,7 +42,8 @@
   let bird = 3;
   function ambient(dt, night, rain) { if (!ac || !on) return; amb.gain.setTargetAtTime(rain ? 0.2 : 0.05, ac.currentTime, 1.2); bird -= dt; if (bird < 0) { bird = 3 + Math.random() * 8; if (!rain && night < 0.4) { const f = 2300 + Math.random() * 900; for (let i = 0; i < 3 + Math.random() * 3; i++) tone(f + Math.random() * 300, i * 0.11, 0.08, 0.014, 'sine', f * 1.25); } } }
   function toggle() { on = !on; if (out) out.gain.value = on ? 0.5 : 0; try { localStorage.setItem('fundament-dzwiek', on ? '1' : '0'); } catch (e) { /* brak pamięci */ } return on; }
-  addEventListener('pointerdown', wake, { capture: true }); addEventListener('keydown', wake, { capture: true });
+  for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, wake, { capture: true });
+  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) { stale = true; ac.suspend().catch(() => {}); } else resume(); }); // w tle cisza
   window.Sfx = Object.assign(fx, { site, ambient, toggle });
   Object.defineProperty(fx, 'on', { get: () => on });
 })();

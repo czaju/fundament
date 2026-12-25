@@ -6,7 +6,8 @@
   const P = 70, lerp = T.MathUtils.lerp, clamp = T.MathUtils.clamp, smooth = T.MathUtils.smoothstep;
   const bc = (c, r) => [(c - 1.5) * P, (r - 1) * P];
   // wszystkie działki miasta, także w dzielnicach, które dopiero powstaną
-  const PLOT = LAYOUT.map((L) => ({ x: L.x, z: L.z, ry: L.ry, road: L.road, d: L.d, r: L.r || 0, mega: L.mega || '' }));
+  // r: rozmiar tylko u wielkich inwestycji; u zwykłych działek LAYOUT.r to numer rzędu kwartałów
+  const PLOT = LAYOUT.map((L) => ({ x: L.x, z: L.z, ry: L.ry, road: L.road, d: L.d, r: L.mega ? L.r : 0, mega: L.mega || '' }));
   // ulice: siatka co 70 m plus obwodnica na zewnątrz
   const HZ = [-175, -105, -35, 35, 105, 175], VX = [-210, -140, -70, 0, 70, 140, 210];
   // za obwodnicę wychodzą tylko drogi wylotowe; reszta kończy się na niej
@@ -630,7 +631,11 @@
   function input() {
     const pt = new Map(); let moved = 0, last = null, pinch = 0, pang = 0;
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    canvas.addEventListener('pointerdown', (e) => { try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* syntetyczne zdarzenie */ } pt.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); moved = 0; last = null; pinch = 0; if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+    // iOS po przejściu do innej aplikacji nie zawsze zgłasza uniesienie palca. Zapomniany palec sprawiał, że jeden palec
+    // zbliżał kamerę, a szczypanie nie działało. Dlatego pierwszy palec na ekranie i wyjście z gry czyszczą listę.
+    const drop = () => { pt.clear(); pinch = 0; S.pad = S.lift = 0; };
+    addEventListener('blur', drop); document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); });
+    canvas.addEventListener('pointerdown', (e) => { if (e.isPrimary) pt.clear(); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* syntetyczne zdarzenie */ } pt.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); moved = 0; last = null; pinch = 0; if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
     canvas.addEventListener('pointermove', (e) => {
       const p = pt.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') S.hv = [e.clientX, e.clientY]; return; }
       const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); p.x = e.clientX; p.y = e.clientY; if (S.title) return;
@@ -672,8 +677,14 @@
     const p = i === 'base' ? BASE : PLOT[i]; ctl.gx = p.x; ctl.gz = p.z; const h = i === 'base' ? 10 : views[i] ? views[i].h : 5; ctl.gy = lookH(h); ctl.gd = d || (p.r ? clamp(150 + h * 0.9, 160, 310) : clamp(44 + h * 1.5, 52, 290)); ctl.gp = clamp(0.62 - h * 0.002, 0.42, 0.7);
     if (i !== 'base') { let g = (p.ry ? Math.PI : 0) + 0.5; const n = Math.round((ctl.gyaw - g) / (2 * Math.PI)); ctl.gyaw = g + n * 2 * Math.PI; }
   }
+  // gotowy budynek oglądamy z drugiej strony ulicy, tuż przy ścianie wyglądało to jak środek budynku;
+  // im wyższy, tym bardziej z boku, od strony skrzyżowania, bo tam nic nie zasłania
+  function standBack(i, h) {
+    const p = PLOT[i], c = Math.cos(p.ry), s = Math.sin(p.ry), a = p.r ? 0 : clamp(8 + h * 0.3, 10, 24) * Math.sign(p.x - bc(LAYOUT[i].c, 0)[0]) * c, b = p.r ? 84 : 26; wk.x = p.x + a * c + b * s; wk.z = p.z - a * s + b * c;
+    wk.yaw = Math.atan2(wk.x - p.x, wk.z - p.z); wk.pitch = clamp(Math.atan2(h, Math.hypot(a, b)) - 0.4, 0.06, 0.6);
+  }
   function walk(on, i) {
-    S.walk = on; ctl.gy = ctl.y = 0; if (on) { const p = i === undefined || i === 'base' || i < 0 ? { x: BASE.x + 8, z: BASE.z + 14, ry: 0 } : PLOT[i]; const f = p.ry ? -1 : 1; wk.x = p.x + (p.x === BASE.x + 8 ? 0 : 6.8 * f); wk.z = p.z + 15.5 * f; wk.yaw = p.ry; if (p.r) { wk.x = p.x + Math.sin(p.ry) * (p.r - 4); wk.z = p.z + Math.cos(p.ry) * (p.r - 4); } wk.pitch = 0.06; wk.y = wk.gy = 1.75; } else { ctl.gx = ctl.x = wk.x; ctl.gz = ctl.z = wk.z; }
+    S.walk = on; ctl.gy = ctl.y = 0; if (on) { const p = i === undefined || i === 'base' || i < 0 ? { x: BASE.x + 8, z: BASE.z + 14, ry: 0 } : PLOT[i]; const f = p.ry ? -1 : 1; wk.x = p.x + (p.x === BASE.x + 8 ? 0 : 6.8 * f); wk.z = p.z + 15.5 * f; wk.yaw = p.ry; if (p.r) { wk.x = p.x + Math.sin(p.ry) * (p.r - 4); wk.z = p.z + Math.cos(p.ry) * (p.r - 4); } wk.pitch = 0.06; wk.y = wk.gy = 1.75; if (views[i] && views[i].st === 'built') standBack(i, views[i].h); } else { ctl.gx = ctl.x = wk.x; ctl.gz = ctl.z = wk.z; }
   }
   const pv = new T.Vector3();
   function project(i, up) { const o = i && typeof i === 'object', p = o ? i : i === 'base' ? BASE : PLOT[i]; pv.set(p.x, (o ? 0 : views[i] ? views[i].h : 6) + (up || 3), p.z); const d = pv.distanceTo(cam.position); pv.project(cam); return { x: (pv.x + 1) / 2 * S.vw, y: (1 - pv.y) / 2 * S.vh, ok: pv.z < 1 && Math.abs(pv.x) < 1.05 && Math.abs(pv.y) < 1.05, d }; }
